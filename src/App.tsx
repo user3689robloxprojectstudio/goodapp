@@ -171,7 +171,14 @@ function HomePage() {
     const password = String(form.get('password') ?? '')
     const username = String(form.get('username') ?? '')
     const result = modal === 'signup'
-      ? await supabase.auth.signUp({ email, password, options: { data: { username } } })
+      ? await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { username },
+          emailRedirectTo: new URL('/login.html', window.location.origin).toString(),
+        },
+      })
       : await supabase.auth.signInWithPassword({ email, password })
     if (result.error) return notify(result.error.message, true)
     setModal(null)

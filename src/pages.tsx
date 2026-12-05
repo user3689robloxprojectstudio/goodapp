@@ -182,7 +182,14 @@ export function LoginPage() {
     const password = String(form.get('password') ?? '')
     const username = String(form.get('username') ?? '').trim()
     const result = mode === 'signup'
-      ? await supabase.auth.signUp({ email, password, options: { data: { username } } })
+      ? await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { username },
+          emailRedirectTo: new URL('/login.html', window.location.origin).toString(),
+        },
+      })
       : await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (result.error) {
