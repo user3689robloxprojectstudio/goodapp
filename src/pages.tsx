@@ -1,0 +1,679 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import {
+  ArrowLeft, ArrowRight, BadgeCheck, Check, Code2, FileText, ImagePlus,
+  LayoutDashboard, LockKeyhole, LogIn, LogOut, ShieldAlert, Trash2, Upload, UserRound, X,
+} from 'lucide-react'
+import LegalContent from './LegalContent'
+import type { LegalDocument } from './LegalContent'
+import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+
+type SessionInfo = { id: string; email?: string }
+type Profile = { id: string; username: string; bio: string; avatar_url: string | null; banner_url: string | null; created_at: string; role?: string; verified?: boolean }
+type UserScript = { id: string; title: string; game_name: string; description: string; views: number; created_at: string; visibility?: string }
+type UserWarning = { id: string; reason: string; created_at: string }
+type WarningRemovalRequest = { id: string; warning_id: string | null; status: 'pending' | 'approved' | 'denied'; request_message: string; admin_note: string | null; created_at: string }
+
+export function PageFrame({ children, current }: { children: ReactNode; current: string }) {
+  const isAdmin = useIsAdmin()
+  const [signedIn, setSignedIn] = useState(false)
+  const [authReady, setAuthReady] = useState(false)
+  const [authMessage, setAuthMessage] = useState('')
+
+  useEffect(() => {
+    const client = supabase
+    if (!client) {
+      setAuthReady(true)
+      return
+    }
+    let active = true
+    let authEventReceived = false
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      authEventReceived = true
+      if (active) setSignedIn(Boolean(session))
+    })
+    client.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        setAuthMessage(`Could not check sign-in status: ${error.message}`)
+      } else if (!authEventReceived) {
+        setSignedIn(Boolean(data.session))
+      }
+      setAuthReady(true)
+    })
+    return () => {
+      active = false
+      listener.subscription.unsubscribe()
+    }
+  }, [])
+
+  const signOut = async () => {
+    if (!supabase) return
+    setAuthMessage('')
+    const { error } = await supabase.auth.signOut()
+    if (error) {
+      setAuthMessage(`Could not log out: ${error.message}`)
+      return
+    }
+    window.location.assign('/index.html')
+  }
+
+  return (
+    <div className="standalone-page">
+      <header className="standalone-header">
+        <a className="brand" href="/index.html">
+          <span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span>
+          <span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span>
+        </a>
+        <nav className="standalone-nav" aria-label="Main navigation">
+          <a href="/index.html">Discover</a>
+          <a href="/upload.html" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
+          <a href="/profile.html" className={current === 'profile' ? 'current' : ''}>Profile</a>
+          <a href="/rules.html" className={current === 'rules' ? 'current' : ''}>Rules</a>
+          {isAdmin && <><a href="/admin.html" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown.html" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
+        </nav>
+        {current === 'login'
+          ? <a className="standalone-action" href="/index.html">Back to home <ArrowRight size={15} /></a>
+          : !authReady ? <span className="standalone-action-placeholder" aria-hidden="true" />
+            : signedIn
+              ? <button className="standalone-action" type="button" onClick={signOut}><LogOut size={15} /> Log out</button>
+              : <a className="standalone-action" href="/login.html"><LogIn size={15} /> Log in</a>}
+      </header>
+      {authMessage && <div className="standalone-auth-status" role="alert">{authMessage}</div>}
+      <main className="standalone-main">{children}</main>
+      <footer className="standalone-footer">
+        <span>© 2026 ScriptsForExe.net</span>
+        <div><a href="/rules.html">Community rules</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
+      </footer>
+    </div>
+  )
+}
+
+export function useIsAdmin() {
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    const client = supabase
+    if (!client) return
+    let active = true
+    let requestId = 0
+    const verifyRole = async (userId: string | null) => {
+      const request = ++requestId
+      if (!userId) {
+        setIsAdmin(false)
+        return
+      }
+      const { data, error } = await client.from('profiles').select('role').eq('id', userId).maybeSingle()
+      if (!active || request !== requestId) return
+      if (error) {
+        console.error('Could not verify administrator role:', error.message)
+        setIsAdmin(false)
+        return
+      }
+      setIsAdmin(data?.role === 'admin')
+    }
+
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      void verifyRole(session?.user.id ?? null)
+    })
+    client.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        console.error('Could not load session for administrator check:', error.message)
+        setIsAdmin(false)
+        return
+      }
+      void verifyRole(data.session?.user.id ?? null)
+    })
+    return () => {
+      active = false
+      listener.subscription.unsubscribe()
+    }
+  }, [])
+
+  return isAdmin
+}
+
+function Notice({ children, error = false }: { children: ReactNode; error?: boolean }) {
+  return <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{error ? <ShieldAlert size={17} /> : <Check size={17} />}{children}</div>
+}
+
+export async function uploadProfileImage(file: File, userId: string, kind: 'avatar' | 'banner' | 'script-thumbnail'): Promise<{ url: string | null; path: string | null; error: string | null }> {
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+  if (!allowedTypes.includes(file.type)) return { url: null, path: null, error: 'Choose a JPG, PNG, WebP, or GIF image.' }
+  if (file.size > 5 * 1024 * 1024) return { url: null, path: null, error: 'Images must be 5 MB or smaller.' }
+  if (!supabase) return { url: null, path: null, error: 'Supabase is not configured.' }
+  const extension = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1]
+  const path = `${userId}/${kind}-${crypto.randomUUID()}.${extension}`
+  const { error } = await supabase.storage.from('profile-media').upload(path, file, { cacheControl: '3600', contentType: file.type })
+  if (error) return { url: null, path: null, error: error.message }
+  return { url: supabase.storage.from('profile-media').getPublicUrl(path).data.publicUrl, path, error: null }
+}
+
+export function LoginPage() {
+  const [mode, setMode] = useState<'login' | 'signup'>(new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login')
+  const [session, setSession] = useState<SessionInfo | null>(null)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (sessionError) {
+        setError(true)
+        setStatus(sessionError.message)
+      }
+      setSession(data.session ? { id: data.session.user.id, email: data.session.user.email } : null)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next ? { id: next.user.id, email: next.user.email } : null)
+    })
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) return
+    setBusy(true)
+    setError(false)
+    setStatus('')
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') ?? '').trim()
+    const password = String(form.get('password') ?? '')
+    const username = String(form.get('username') ?? '').trim()
+    const result = mode === 'signup'
+      ? await supabase.auth.signUp({ email, password, options: { data: { username } } })
+      : await supabase.auth.signInWithPassword({ email, password })
+    setBusy(false)
+    if (result.error) {
+      setError(true)
+      setStatus(result.error.message)
+      return
+    }
+    setStatus(mode === 'signup' ? 'Account created. Check your email if confirmation is enabled.' : 'You are signed in.')
+  }
+
+  return (
+    <PageFrame current="login">
+      <section className="auth-page-card">
+        <div className="auth-page-emblem"><LockKeyhole size={23} /></div>
+        <div className="standalone-eyebrow">YOUR CREATOR ACCOUNT</div>
+        <h1>{mode === 'signup' ? 'Join the community.' : 'Welcome back.'}</h1>
+        <p className="standalone-intro">{mode === 'signup' ? 'Create an account to publish and save scripts.' : 'Log in to continue to your creator account.'}</p>
+        {session ? (
+          <div className="page-session">
+            <Notice>You are signed in to your creator account.</Notice>
+            <a className="page-primary-link" href="/profile.html"><UserRound size={16} /> Go to your profile <ArrowRight size={16} /></a>
+            <button className="page-secondary-button" onClick={async () => {
+              const { error: signOutError } = await supabase!.auth.signOut()
+              if (signOutError) { setError(true); setStatus(signOutError.message) }
+              else { setSession(null); setStatus('You have signed out.') }
+            }}>Sign out</button>
+          </div>
+        ) : !isSupabaseConfigured ? (
+          <Notice error>Authentication is unavailable until Supabase is configured. Add the project URL and anon key to your environment, then restart the app.</Notice>
+        ) : (
+          <form className="standalone-form" onSubmit={submit}>
+            {mode === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} autoComplete="username" placeholder="Your creator name" /></label>}
+            <label>Email address<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
+            <label>Password<input name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters" /></label>
+            <button className="page-primary-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'} <ArrowRight size={16} /></button>
+          </form>
+        )}
+        {status && <Notice error={error}>{status}</Notice>}
+        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login.html' : '/login.html?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
+        <p className="auth-page-legal">By continuing, you agree to the <a href="/terms.html">Terms of Service</a> and <a href="/privacy.html">Privacy Policy</a>.</p>
+      </section>
+    </PageFrame>
+  )
+}
+
+export function LegalPage({ document }: { document: LegalDocument }) {
+  const titles = { rules: 'Community rules', terms: 'Terms of service', privacy: 'Privacy policy' }
+  return (
+    <PageFrame current={document === 'rules' ? 'rules' : ''}>
+      <section className="legal-page-card">
+        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to ScriptsForExe.net</a>
+        <div className="standalone-eyebrow"><FileText size={14} /> SCRIPTSFOREXE.NET POLICIES</div>
+        <h1>{titles[document]}</h1>
+        <LegalContent document={document} />
+      </section>
+    </PageFrame>
+  )
+}
+
+export function ProfilePage() {
+  const [session, setSession] = useState<SessionInfo | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [scripts, setScripts] = useState<UserScript[]>([])
+  const [likedScripts, setLikedScripts] = useState<UserScript[]>([])
+  const [savedScripts, setSavedScripts] = useState<UserScript[]>([])
+  const [warnings, setWarnings] = useState<UserWarning[]>([])
+  const [warningRemovalRequests, setWarningRemovalRequests] = useState<WarningRemovalRequest[]>([])
+  const [removalReasons, setRemovalReasons] = useState<Record<string, string>>({})
+  const [requestingWarningId, setRequestingWarningId] = useState('')
+  const [postingLockReason, setPostingLockReason] = useState('')
+  const [totalLikes, setTotalLikes] = useState(0)
+  const [totalViews, setTotalViews] = useState(0)
+  const [activeTab, setActiveTab] = useState<'uploads' | 'liked' | 'saved'>(() => new URLSearchParams(window.location.search).get('tab') === 'saved' ? 'saved' : 'uploads')
+  const [busy, setBusy] = useState(true)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState(false)
+  const usernameQuery = new URLSearchParams(window.location.search).get('username')
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      if (!supabase) {
+        setBusy(false)
+        setStatus('Profile data is unavailable until Supabase is configured.')
+        return
+      }
+      const { data: authData, error: authError } = await supabase.auth.getSession()
+      if (authError) {
+        setError(true); setStatus(authError.message); setBusy(false); return
+      }
+      const viewer = authData.session ? { id: authData.session.user.id, email: authData.session.user.email } : null
+      if (!active) return
+      setSession(viewer)
+      if (!usernameQuery && !viewer) {
+        setBusy(false)
+        setStatus('Log in to view your profile, or visit a public profile with ?username=name.')
+        return
+      }
+      let profileQuery = supabase.from('profiles').select('id,username,bio,avatar_url,banner_url,created_at,role,verified')
+      profileQuery = usernameQuery ? profileQuery.eq('username', usernameQuery) : profileQuery.eq('id', viewer!.id)
+      const { data: found, error: profileError } = await profileQuery.maybeSingle()
+      if (profileError) {
+        if (active) { setError(true); setStatus(explainSupabaseError(profileError)); setBusy(false) }
+        return
+      }
+      if (!found) {
+        if (active) { setStatus('This creator profile could not be found.'); setBusy(false) }
+        return
+      }
+      const userProfile = found as Profile
+      if (active) setProfile(userProfile)
+      const viewingOwnProfile = viewer?.id === userProfile.id
+      if (viewingOwnProfile) {
+        const [moderationResult, warningsResult, requestsResult] = await Promise.all([
+          supabase.from('account_moderation').select('posting_locked,posting_lock_reason').eq('user_id', userProfile.id).maybeSingle(),
+          supabase.from('user_warnings').select('id,reason,created_at').eq('user_id', userProfile.id).order('created_at', { ascending: false }).limit(50),
+          supabase.from('warning_removal_requests').select('id,warning_id,status,request_message,admin_note,created_at').eq('user_id', userProfile.id).order('created_at', { ascending: false }).limit(100),
+        ])
+        const moderationError = moderationResult.error ?? warningsResult.error ?? requestsResult.error
+        if (moderationError) {
+          if (active) { setError(true); setStatus(explainSupabaseError(moderationError)); setBusy(false) }
+          return
+        }
+        if (active) {
+          setPostingLockReason(moderationResult.data?.posting_locked ? moderationResult.data.posting_lock_reason ?? 'Your account is currently restricted from posting.' : '')
+          setWarnings((warningsResult.data ?? []) as UserWarning[])
+          setWarningRemovalRequests((requestsResult.data ?? []) as WarningRemovalRequest[])
+        }
+      }
+      let uploadsQuery = supabase.from('scripts')
+        .select('id,title,game_name,description,views,created_at,visibility')
+        .eq('author_id', userProfile.id).order('created_at', { ascending: false })
+      if (!viewingOwnProfile) uploadsQuery = uploadsQuery.eq('visibility', 'public')
+      const { data: uploads, error: uploadsError } = await uploadsQuery.limit(50)
+      if (uploadsError) {
+        if (active) { setError(true); setStatus(uploadsError.message); setBusy(false) }
+        return
+      }
+      const ownScripts = (uploads ?? []) as UserScript[]
+      const ids = ownScripts.map((script) => script.id)
+      const [likeCount, viewCount, likesResult, savedResult] = await Promise.all([
+        ids.length ? supabase.from('script_likes').select('script_id', { count: 'exact', head: true }).in('script_id', ids).eq('value', 1) : Promise.resolve({ count: 0, error: null }),
+        Promise.resolve(ownScripts.reduce((sum, script) => sum + Number(script.views), 0)),
+        supabase.from('script_likes').select('script_id').eq('user_id', userProfile.id).eq('value', 1),
+        viewingOwnProfile ? supabase.from('saved_scripts').select('script_id').eq('user_id', userProfile.id) : Promise.resolve({ data: [], error: null }),
+      ])
+      const listError = likesResult.error ?? savedResult.error
+      if (listError) {
+        if (active) { setError(true); setStatus(listError.message); setBusy(false) }
+        return
+      }
+      const likedIds = (likesResult.data ?? []).map((like) => like.script_id)
+      const { data: likedRows, error: likedError } = likedIds.length
+        ? await supabase.from('scripts').select('id,title,game_name,description,views,created_at').in('id', likedIds).eq('visibility', 'public').limit(50)
+        : { data: [], error: null }
+      if (likedError) {
+        if (active) { setError(true); setStatus(likedError.message); setBusy(false) }
+        return
+      }
+      const savedIds = (savedResult.data ?? []).map((item) => item.script_id)
+      const { data: savedRows, error: savedScriptsError } = savedIds.length
+        ? await supabase.from('scripts').select('id,title,game_name,description,views,created_at,visibility').in('id', savedIds).limit(50)
+        : { data: [], error: null }
+      if (savedScriptsError) {
+        if (active) { setError(true); setStatus(savedScriptsError.message); setBusy(false) }
+        return
+      }
+      if (active) {
+        setScripts(ownScripts)
+        setLikedScripts((likedRows ?? []) as UserScript[])
+        setSavedScripts((savedRows ?? []) as UserScript[])
+        setTotalLikes(likeCount.count ?? 0)
+        setTotalViews(viewCount)
+        setBusy(false)
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [usernameQuery])
+
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !session || !profile || profile.id !== session.id) return
+    const form = new FormData(event.currentTarget)
+    let avatarUrl = profile.avatar_url
+    let bannerUrl = profile.banner_url
+    const avatarFile = form.get('avatar_file')
+    if (avatarFile instanceof File && avatarFile.size > 0) {
+      const upload = await uploadProfileImage(avatarFile, session.id, 'avatar')
+      if (upload.error) { setError(true); setStatus(upload.error); return }
+      avatarUrl = upload.url
+    }
+    const bannerFile = form.get('banner_file')
+    if (bannerFile instanceof File && bannerFile.size > 0) {
+      const upload = await uploadProfileImage(bannerFile, session.id, 'banner')
+      if (upload.error) { setError(true); setStatus(upload.error); return }
+      bannerUrl = upload.url
+    }
+    const updates = {
+      username: String(form.get('username') ?? '').trim(),
+      bio: String(form.get('bio') ?? '').trim(),
+      avatar_url: avatarUrl,
+      banner_url: bannerUrl,
+    }
+    const { data, error: updateError } = await supabase.from('profiles').update(updates)
+      .eq('id', session.id).select('id,username,bio,avatar_url,banner_url,created_at,role,verified').single()
+    if (updateError) { setError(true); setStatus(updateError.message); return }
+    setProfile(data as Profile)
+    setStatus('Profile updated.')
+    setError(false)
+  }
+
+  const deleteOwnScript = async (script: UserScript) => {
+    if (!supabase || !isOwner) return
+    if (!window.confirm(`Permanently delete "${script.title}"? This cannot be undone.`)) return
+    const { data, error: deleteError } = await supabase.from('scripts').delete().eq('id', script.id).select('id').maybeSingle()
+    if (deleteError) { setError(true); setStatus(deleteError.message); return }
+    if (!data) { setError(true); setStatus('This script could not be deleted. Refresh your profile and try again.'); return }
+    const remaining = scripts.filter((item) => item.id !== script.id)
+    setScripts(remaining)
+    setTotalViews(remaining.reduce((total, item) => total + Number(item.views), 0))
+    const remainingIds = remaining.map((item) => item.id)
+    const likesResult = remainingIds.length
+      ? await supabase.from('script_likes').select('script_id', { count: 'exact', head: true }).in('script_id', remainingIds).eq('value', 1)
+      : { count: 0, error: null }
+    if (likesResult.error) { setError(true); setStatus(`Script deleted, but profile stats could not be refreshed: ${likesResult.error.message}`); return }
+    setTotalLikes(likesResult.count ?? 0)
+    setStatus('Your script was deleted.')
+    setError(false)
+  }
+
+  const requestWarningRemoval = async (event: FormEvent<HTMLFormElement>, warning: UserWarning) => {
+    event.preventDefault()
+    if (!supabase || !session) return
+    const requestMessage = removalReasons[warning.id]?.trim() ?? ''
+    setRequestingWarningId(warning.id)
+    const { data, error: requestError } = await supabase.rpc('request_warning_removal', {
+      target_warning_id: warning.id,
+      request_details: requestMessage,
+    })
+    setRequestingWarningId('')
+    if (requestError) { setError(true); setStatus(requestError.message); return }
+    setWarningRemovalRequests((current) => [{
+      id: data,
+      warning_id: warning.id,
+      status: 'pending',
+      request_message: requestMessage,
+      admin_note: null,
+      created_at: new Date().toISOString(),
+    }, ...current])
+    setRemovalReasons((current) => ({ ...current, [warning.id]: '' }))
+    setStatus('Your warning removal request was sent to the moderators for review.')
+    setError(false)
+  }
+
+  const isOwner = Boolean(session && profile && session.id === profile.id)
+  const rows = activeTab === 'uploads' ? scripts : activeTab === 'liked' ? likedScripts : savedScripts
+  return (
+    <PageFrame current="profile">
+      <section className="profile-page">
+        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        {busy ? <div className="page-loading">Loading profile…</div> : profile ? (
+          <>
+            <header className="profile-hero-card">
+              <div className="profile-banner" style={profile.banner_url ? { backgroundImage: `linear-gradient(90deg, #09090b99, #09090b22), url("${profile.banner_url}")` } : undefined} />
+              <div className="profile-avatar-large">
+                {profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.username.slice(0, 1).toUpperCase()}
+              </div>
+              <div className="profile-overview">
+                <div className="standalone-eyebrow">CREATOR PROFILE</div>
+                <h1>{profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h1>
+                <p>{profile.bio || 'This creator has not added a bio yet.'}</p>
+                <span>Member since {new Date(profile.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}</span>
+              </div>
+              {isOwner && <span className="profile-owner-badge"><BadgeCheck size={15} /> Your profile</span>}
+            </header>
+            <div className="profile-stats">
+              <div><strong>{scripts.length}</strong><span>Scripts uploaded</span></div>
+              <div><strong>{totalLikes}</strong><span>Likes received</span></div>
+              <div><strong>{totalViews.toLocaleString()}</strong><span>Total views</span></div>
+            </div>
+            {isOwner && postingLockReason && <div className="page-notice page-notice-error">Posting is locked for this account. {postingLockReason}</div>}
+            {isOwner && (
+              <form className="profile-edit-card" onSubmit={saveProfile}>
+                <div><h2>Edit profile</h2><p>Update your public creator details.</p></div>
+                <label>Username<input name="username" required minLength={3} maxLength={24} defaultValue={profile.username} /></label>
+                <label>Biography<textarea name="bio" maxLength={280} defaultValue={profile.bio} placeholder="A short introduction (280 characters max)" /></label>
+                <label><span><ImagePlus size={14} /> Profile icon <small>JPG, PNG, WebP or GIF · up to 5 MB</small></span><input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" /></label>
+                <label><span><ImagePlus size={14} /> Profile banner <small>JPG, PNG, WebP or GIF · up to 5 MB</small></span><input name="banner_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" /></label>
+                <button className="page-primary-button" type="submit"><ImagePlus size={15} /> Save profile</button>
+              </form>
+            )}
+            {isOwner && warnings.length > 0 && <section className="profile-warnings"><h2>Account warnings</h2>{warnings.map((warning) => {
+              const removalRequest = warningRemovalRequests.find((request) => request.warning_id === warning.id)
+              return <article key={warning.id}><b>Community warning</b><time>{new Date(warning.created_at).toLocaleString()}</time><p>{warning.reason}</p>
+                {removalRequest?.status === 'pending'
+                  ? <p className="warning-request-status">Removal request pending review.</p>
+                  : <form className="warning-removal-form" onSubmit={(event) => void requestWarningRemoval(event, warning)}>
+                    {removalRequest?.status === 'denied' && <p className="warning-request-status">Your previous request was not approved.{removalRequest.admin_note ? ` ${removalRequest.admin_note}` : ''}</p>}
+                    <label>Request removal<textarea value={removalReasons[warning.id] ?? ''} onChange={(event) => setRemovalReasons((current) => ({ ...current, [warning.id]: event.target.value }))} minLength={5} maxLength={1000} required placeholder="Explain why you believe this warning should be removed." /></label>
+                    <button className="page-secondary-button" type="submit" disabled={requestingWarningId === warning.id}>{requestingWarningId === warning.id ? 'Sending…' : 'Request removal'}</button>
+                  </form>}
+              </article>
+            })}</section>}
+            <div className="profile-list-heading">
+              <div><span className="standalone-eyebrow">CREATOR ACTIVITY</span><h2>Scripts</h2></div>
+              <div className="profile-tabs"><button className={activeTab === 'uploads' ? 'selected' : ''} onClick={() => setActiveTab('uploads')}>Uploads</button><button className={activeTab === 'liked' ? 'selected' : ''} onClick={() => setActiveTab('liked')}>Liked scripts</button>{isOwner && <button className={activeTab === 'saved' ? 'selected' : ''} onClick={() => setActiveTab('saved')}>Favorites</button>}</div>
+            </div>
+            <div className="profile-script-list">
+              {rows.map((script) => <article className="profile-script-row" key={script.id}>
+                <a className="profile-script-open" href={`/script.html?id=${encodeURIComponent(script.id)}`}><span className="profile-script-icon"><Code2 size={18} /></span><span className="profile-script-info"><b>{script.title}</b><small>{script.game_name} · {new Date(script.created_at).toLocaleDateString()} {script.visibility === 'private' ? '· Private' : ''}</small></span><span className="profile-script-views">{Number(script.views).toLocaleString()} views</span><ArrowRight size={16} /></a>
+                {isOwner && activeTab === 'uploads' && <button className="page-danger-button" onClick={() => deleteOwnScript(script)}><Trash2 size={14} /> Delete</button>}
+              </article>)}
+              {!rows.length && <div className="profile-empty">No {activeTab === 'uploads' ? 'uploads' : activeTab === 'liked' ? 'liked public scripts' : 'favorites'} to show.</div>}
+            </div>
+          </>
+        )         : <div className="profile-empty-page"><UserRound size={26} /><h1>{error ? 'Database setup required' : 'Profile unavailable'}</h1><p>{status}</p>{!session && <a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a>}</div>}
+        {status && profile && <Notice error={error}>{status}</Notice>}
+      </section>
+    </PageFrame>
+  )
+}
+
+type AdminScript = { id: string; title: string; game_name: string; views: number; featured: boolean; moderation_status: 'active' | 'banned'; thumbnail_url: string | null; created_at: string }
+type AdminReport = { id: string; reason: string; status: string; created_at: string; script_id: string | null; comment_id: string | null; reporter_id: string }
+type AdminUser = { id: string; username: string; role: string; verified: boolean; is_banned: boolean; ban_reason: string | null; posting_locked: boolean; posting_lock_reason: string | null; avatar_url: string | null; banner_url: string | null; created_at: string }
+
+export function AdminPage() {
+  const [loading, setLoading] = useState(true)
+  const [authorized, setAuthorized] = useState(false)
+  const [session, setSession] = useState<SessionInfo | null>(null)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState(false)
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [scripts, setScripts] = useState<AdminScript[]>([])
+  const [reports, setReports] = useState<AdminReport[]>([])
+  const [counts, setCounts] = useState({ users: 0, scripts: 0, views: 0, reports: 0 })
+
+  const loadDashboard = async () => {
+    if (!supabase) return
+    const [usersResult, moderationResult, scriptsResult, viewsResult, reportsResult] = await Promise.all([
+      supabase.from('profiles').select('id,username,role,verified,avatar_url,banner_url,created_at', { count: 'exact' }).order('created_at', { ascending: false }).limit(50),
+      supabase.from('account_moderation').select('user_id,is_banned,ban_reason,posting_locked,posting_lock_reason').limit(200),
+      supabase.from('scripts').select('id,title,game_name,views,featured,moderation_status,thumbnail_url,created_at', { count: 'exact' }).order('created_at', { ascending: false }).limit(50),
+      supabase.rpc('admin_dashboard_stats'),
+      supabase.from('reports').select('id,reason,status,created_at,script_id,comment_id,reporter_id').order('created_at', { ascending: false }).limit(50),
+    ])
+    const failed = usersResult.error ?? moderationResult.error ?? scriptsResult.error ?? viewsResult.error ?? reportsResult.error
+    if (failed) { setError(true); setStatus(explainSupabaseError(failed)); return }
+    const moderationByUser = new Map((moderationResult.data ?? []).map((row) => [row.user_id, row]))
+    const userRows = (usersResult.data ?? []).map((user) => {
+      const moderation = moderationByUser.get(user.id)
+      return {
+        ...user,
+        is_banned: moderation?.is_banned ?? false,
+        ban_reason: moderation?.ban_reason ?? null,
+        posting_locked: moderation?.posting_locked ?? false,
+        posting_lock_reason: moderation?.posting_lock_reason ?? null,
+      }
+    }) as AdminUser[]
+    const scriptRows = (scriptsResult.data ?? []) as AdminScript[]
+    const reportRows = (reportsResult.data ?? []) as AdminReport[]
+    setUsers(userRows)
+    setScripts(scriptRows)
+    setReports(reportRows)
+    setCounts({
+      users: usersResult.count ?? userRows.length,
+      scripts: scriptsResult.count ?? scriptRows.length,
+      views: Number(viewsResult.data?.[0]?.total_views ?? 0),
+      reports: Number(viewsResult.data?.[0]?.open_reports ?? reportRows.filter((report) => report.status === 'open').length),
+    })
+  }
+
+  useEffect(() => {
+    let active = true
+    const verify = async () => {
+      if (!supabase) { setLoading(false); return }
+      const { data: authData, error: authError } = await supabase.auth.getSession()
+      if (authError) { if (active) { setError(true); setStatus(authError.message); setLoading(false) }; return }
+      const authSession = authData.session
+      if (!authSession) { if (active) { setLoading(false) }; return }
+      const current = { id: authSession.user.id, email: authSession.user.email }
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', current.id).single()
+      if (profileError) { if (active) { setError(true); setStatus(explainSupabaseError(profileError)); setLoading(false) }; return }
+      if (profile.role !== 'admin') { if (active) { setSession(current); setLoading(false) }; return }
+      if (active) {
+        setSession(current)
+        setAuthorized(true)
+        await loadDashboard()
+        setLoading(false)
+      }
+    }
+    void verify()
+    return () => { active = false }
+  }, [])
+
+  const mutate = async (action: () => PromiseLike<{ error: { message: string } | null }>, success: string) => {
+    setStatus('')
+    setError(false)
+    const result = await action()
+    if (result.error) { setError(true); setStatus(result.error.message); return }
+    setStatus(success)
+    await loadDashboard()
+  }
+
+  const deleteScript = async (script: AdminScript) => {
+    if (!window.confirm(`Permanently delete "${script.title}"? This cannot be undone.`) || !supabase) return
+    await mutate(() => supabase!.from('scripts').delete().eq('id', script.id), 'Script deleted.')
+  }
+
+  const setFeatured = async (script: AdminScript) => {
+    if (!supabase) return
+    await mutate(() => supabase!.from('scripts').update({ featured: !script.featured }).eq('id', script.id), script.featured ? 'Script removed from featured.' : 'Script featured.')
+  }
+
+  const setScriptModeration = async (script: AdminScript) => {
+    if (!supabase) return
+    const banned = script.moderation_status !== 'banned'
+    await mutate(
+      () => supabase!.from('scripts').update({ moderation_status: banned ? 'banned' : 'active' }).eq('id', script.id),
+      banned ? 'Script hidden from the public library.' : 'Script restored to the public library.',
+    )
+  }
+
+  const setVerified = async (user: AdminUser) => {
+    if (!supabase) return
+    await mutate(
+      () => supabase!.from('profiles').update({ verified: !user.verified }).eq('id', user.id),
+      user.verified ? 'Verification badge removed.' : 'Creator verified.',
+    )
+  }
+
+  const removeProfileImage = async (user: AdminUser, field: 'avatar_url' | 'banner_url') => {
+    if (!supabase) return
+    const imageUrl = user[field]
+    if (!imageUrl) return
+    const marker = '/storage/v1/object/public/profile-media/'
+    const markerIndex = imageUrl.indexOf(marker)
+    if (markerIndex >= 0) {
+      const objectPath = decodeURIComponent(imageUrl.slice(markerIndex + marker.length))
+      const { error: storageError } = await supabase.storage.from('profile-media').remove([objectPath])
+      if (storageError) { setError(true); setStatus(`Could not remove stored image: ${storageError.message}`); return }
+    }
+    const label = field === 'avatar_url' ? 'avatar' : 'banner'
+    await mutate(
+      () => supabase!.from('profiles').update({ [field]: null }).eq('id', user.id),
+      `Profile ${label} removed.`,
+    )
+  }
+
+  const removeScriptThumbnail = async (script: AdminScript) => {
+    if (!supabase || !script.thumbnail_url) return
+    await mutate(() => supabase!.from('scripts').update({ thumbnail_url: null }).eq('id', script.id), 'Script thumbnail removed.')
+  }
+
+  const resolveReport = async (report: AdminReport) => {
+    if (!supabase) return
+    await mutate(() => supabase!.from('reports').update({ status: 'reviewed' }).eq('id', report.id), 'Report marked reviewed.')
+  }
+
+  return (
+    <PageFrame current="admin">
+      <section className="admin-page">
+        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        <div className="admin-page-heading"><div><span className="standalone-eyebrow"><LayoutDashboard size={14} /> ADMINISTRATION</span><h1>Admin dashboard</h1><p>Moderate the community and review platform activity.</p></div><span className="admin-secure"><LockKeyhole size={15} /> Protected</span></div>
+        {!isSupabaseConfigured ? <Notice error>Supabase is not configured. Admin data and controls are unavailable.</Notice>
+          : loading ? <div className="page-loading">Verifying administrator access…</div>
+            : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in required</h2><p>Log in with an administrator account to continue.</p><a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a></div>
+              : !authorized ? <div className="admin-gate"><ShieldAlert size={26} /><h2>Administrator access only</h2><p>This account does not have the administrator role.</p><a className="page-secondary-link" href="/index.html">Return home</a></div>
+                : <>
+                  {status && <Notice error={error}>{status}</Notice>}
+                  <div className="admin-stat-grid">
+                    <div><span>Registered users</span><strong>{counts.users.toLocaleString()}</strong></div>
+                    <div><span>Total scripts</span><strong>{counts.scripts.toLocaleString()}</strong></div>
+                    <div><span>Total views</span><strong>{counts.views.toLocaleString()}</strong></div>
+                    <div><span>Open reports</span><strong>{counts.reports.toLocaleString()}</strong></div>
+                  </div>
+                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Reports</h2><p>Review user-submitted content reports.</p></div><ShieldAlert size={19} /></div>
+                    {reports.filter((report) => report.status === 'open').length ? reports.filter((report) => report.status === 'open').map((report) => <article className="admin-report-row" key={report.id}><div><b>{report.script_id ? 'Script report' : 'Comment report'}</b><p>{report.reason}</p><small>Submitted {new Date(report.created_at).toLocaleString()}</small></div><button className="page-secondary-button" onClick={() => resolveReport(report)}>Mark reviewed</button></article>) : <div className="admin-empty">No open reports.</div>}
+                  </section>
+                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Scripts</h2><p>Feature, hide, or remove scripts and thumbnails.</p></div><Code2 size={19} /></div>
+                    {scripts.map((script) => <article className="admin-table-row" key={script.id}><div><b>{script.title}</b><small>{script.game_name} · {Number(script.views).toLocaleString()} views · {new Date(script.created_at).toLocaleDateString()} · {script.moderation_status === 'banned' ? 'Hidden' : 'Public status'}</small></div><div className="admin-row-actions"><button className="page-secondary-button" onClick={() => setFeatured(script)}>{script.featured ? 'Unfeature' : 'Feature'}</button><button className="page-secondary-button" onClick={() => setScriptModeration(script)}>{script.moderation_status === 'banned' ? 'Restore' : 'Hide'}</button>{script.thumbnail_url && <button className="page-secondary-button" onClick={() => removeScriptThumbnail(script)}>Remove thumbnail</button>}<button className="page-danger-button" onClick={() => deleteScript(script)}><X size={14} /> Delete</button></div></article>)}
+                    {!scripts.length && <div className="admin-empty">No scripts have been published.</div>}
+                  </section>
+                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Users</h2><p>Recent registered creator accounts. Manage bans, warnings, posting locks, verification, and profile images.</p></div><UserRound size={19} /></div>
+                    <div className="admin-row-actions admin-management-links"><a className="page-secondary-link" href="/ban.html">Manage bans</a><a className="page-secondary-link" href="/warn.html">Send a warning</a><a className="page-secondary-link" href="/lockdown.html">Website lockdown</a></div>
+                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn.html?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
+                  </section>
+                </>}
+        {status && !authorized && error && <Notice error>{status}</Notice>}
+      </section>
+    </PageFrame>
+  )
+}

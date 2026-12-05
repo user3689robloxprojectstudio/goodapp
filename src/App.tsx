@@ -1,0 +1,343 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import {
+  ArrowRight, ArrowUpRight, Bookmark, Check, CircleAlert, ChevronDown, Code2,
+  Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
+  Sparkles, TrendingUp, Upload, UserRound, X,
+} from 'lucide-react'
+import { AdminPage, LegalPage, LoginPage, ProfilePage, useIsAdmin } from './pages'
+import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
+import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+
+type Script = {
+  id: string
+  title: string
+  game_name: string
+  description: string
+  category: string
+  author: string
+  authorVerified: boolean
+  views: number
+  likes: number
+  updated: string
+  source_code: string
+  thumbnail_url: string | null
+  accent: string
+  glyph: string
+}
+
+const cardAccents = ['lavender', 'blue', 'orange', 'green', 'pink', 'cyan', 'gold', 'violet']
+const cardGlyphs = ['◈', '⌘', '▤', '✳', '✦', '◎', '⬡', '♫']
+
+function niceCount(value: number) {
+  return value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value)
+}
+
+function HomePage() {
+  const isAdmin = useIsAdmin()
+  const [scripts, setScripts] = useState<Script[]>([])
+  const [isLoading, setIsLoading] = useState(isSupabaseConfigured)
+  const [loadError, setLoadError] = useState('')
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') ?? '')
+  const [activeTab, setActiveTab] = useState('Discover')
+  const [modal, setModalState] = useState<'login' | 'signup' | null>(null)
+  const [toast, setToast] = useState('')
+  const [toastError, setToastError] = useState(false)
+  const [session, setSession] = useState<{ id: string; email?: string } | null>(null)
+  const [saved, setSaved] = useState<string[]>([])
+  const [liked, setLiked] = useState<string[]>([])
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [mobileMenu, setMobileMenu] = useState(false)
+  const setModal = (value: 'login' | 'signup' | null) => setModalState(value)
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        setToastError(true)
+        setToast(error.message)
+      }
+      setSession(data.session ? { id: data.session.user.id, email: data.session.user.email } : null)
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession ? { id: nextSession.user.id, email: nextSession.user.email } : null)
+    })
+    supabase.from('scripts').select('id,title,game_name,description,source_code,thumbnail_url,views,created_at,category_id,profiles!scripts_author_id_fkey(username,verified),categories(name),script_likes(value)')
+      .eq('visibility', 'public').order('created_at', { ascending: false }).limit(24)
+      .then(({ data, error }) => {
+        if (error) {
+          setScripts([])
+          setLoadError(explainSupabaseError(error))
+          setIsLoading(false)
+          setToastError(true)
+          setToast(`Could not load scripts: ${explainSupabaseError(error)}`)
+          return
+        }
+        if (data) {
+          const mapped = data.map((item, index) => {
+            const profile = item.profiles as unknown as { username: string; verified: boolean } | null
+            const cat = item.categories as unknown as { name: string } | null
+            const likes = item.script_likes as unknown as { value: number }[] | null
+            return {
+              id: item.id, title: item.title, game_name: item.game_name, description: item.description,
+              category: cat?.name ?? 'Learning', author: profile?.username ?? 'creator', authorVerified: profile?.verified ?? false,
+              views: Number(item.views), likes: likes?.filter((like) => like.value === 1).length ?? 0,
+              updated: 'Recently', source_code: item.source_code, thumbnail_url: item.thumbnail_url,
+              accent: cardAccents[index % cardAccents.length],
+              glyph: cardGlyphs[index % cardGlyphs.length],
+            }
+          })
+          setScripts(mapped)
+          setLoadError('')
+          setIsLoading(false)
+        }
+      }, (error: Error) => {
+        setScripts([])
+        setLoadError(explainSupabaseError(error))
+        setIsLoading(false)
+        notify(`Could not load scripts: ${explainSupabaseError(error)}`, true)
+      })
+    return () => listener.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!supabase || !session) return
+    Promise.all([
+      supabase.from('script_likes').select('script_id').eq('user_id', session.id).eq('value', 1),
+      supabase.from('saved_scripts').select('script_id').eq('user_id', session.id),
+    ]).then(([likesResult, savedResult]) => {
+      if (likesResult.error) notify(likesResult.error.message, true)
+      else setLiked((likesResult.data ?? []).map((item) => item.script_id))
+      if (savedResult.error) notify(savedResult.error.message, true)
+      else setSaved((savedResult.data ?? []).map((item) => item.script_id))
+    })
+  }, [session?.id])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 3400)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  const filtered = useMemo(() => {
+    const searchTerm = query.trim().toLowerCase()
+    if (!searchTerm) return scripts
+    return scripts.filter((script) => `${script.title} ${script.game_name} ${script.description} ${script.author}`.toLowerCase().includes(searchTerm))
+  }, [query, scripts])
+
+  const notify = (message: string, isError = false) => {
+    setToastError(isError)
+    setToast(message)
+  }
+  const openScript = (script: Script) => window.location.assign(`/script.html?id=${encodeURIComponent(script.id)}`)
+  const goToScripts = () => {
+    document.getElementById('scripts')?.scrollIntoView({ behavior: 'smooth' })
+    setActiveTab('Discover')
+    setMobileMenu(false)
+  }
+  const toggleLike = async (script: Script) => {
+    if (!session) return setModal('login')
+    if (!supabase) return notify('Add Supabase credentials to enable likes.', true)
+    const already = liked.includes(script.id)
+    const result = already
+      ? await supabase.from('script_likes').delete().eq('script_id', script.id).eq('user_id', session.id)
+      : await supabase.from('script_likes').upsert({ script_id: script.id, user_id: session.id, value: 1 })
+    if (result.error) return notify(result.error.message, true)
+    setLiked(already ? liked.filter((id) => id !== script.id) : [...liked, script.id])
+    setScripts((items) => items.map((item) => item.id === script.id ? { ...item, likes: item.likes + (already ? -1 : 1) } : item))
+  }
+  const toggleSave = async (script: Script) => {
+    if (!session) return setModal('login')
+    if (!supabase) return notify('Add Supabase credentials to enable saved scripts.', true)
+    const already = saved.includes(script.id)
+    const result = already
+      ? await supabase.from('saved_scripts').delete().eq('script_id', script.id).eq('user_id', session.id)
+      : await supabase.from('saved_scripts').insert({ script_id: script.id, user_id: session.id })
+    if (result.error) return notify(result.error.message, true)
+    setSaved(already ? saved.filter((id) => id !== script.id) : [...saved, script.id])
+    notify(already ? 'Removed from your collection.' : 'Saved to your collection.')
+  }
+  const signOut = async () => {
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (error) notify(error.message, true)
+    else notify('You have been signed out.')
+  }
+  const handleAuth = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) return notify('Configure Supabase in .env to enable accounts.', true)
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') ?? '')
+    const password = String(form.get('password') ?? '')
+    const username = String(form.get('username') ?? '')
+    const result = modal === 'signup'
+      ? await supabase.auth.signUp({ email, password, options: { data: { username } } })
+      : await supabase.auth.signInWithPassword({ email, password })
+    if (result.error) return notify(result.error.message, true)
+    setModal(null)
+    notify(modal === 'signup' ? 'Check your email to confirm your new account.' : 'Welcome back.')
+  }
+  const Card = ({ script, index }: { script: Script; index: number }) => (
+    <article className={`script-card accent-${script.accent}`} style={{ animationDelay: `${index * 45}ms` }}>
+      <button className={`card-art ${script.thumbnail_url ? 'has-thumbnail' : ''}`} onClick={() => openScript(script)} aria-label={`View ${script.title}`}>
+        {script.thumbnail_url ? <img className="card-thumbnail" src={script.thumbnail_url} alt="" /> : <><div className="art-glow" /><span className="art-glyph">{script.glyph}</span></>}
+        <div className="art-top"><span className="tag">{script.category}</span><span className="verified"><Code2 size={13} /> Example</span></div>
+        <span className="art-game"><Gamepad2 size={13} /> {script.game_name}</span>
+      </button>
+      <div className="card-body">
+        <button className="card-title" onClick={() => openScript(script)}>{script.title}</button>
+        <p className="card-desc">{script.description}</p>
+        <div className="card-author"><span className={`avatar avatar-${index % 5}`}>{script.author.slice(0, 1).toUpperCase()}</span><span>{script.author}{script.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</span><span className="author-dot">·</span><span>{script.updated}</span></div>
+        <div className="card-foot">
+          <div className="card-stats"><span><TrendingUp size={14} /> {niceCount(script.views)}</span><button onClick={() => toggleLike(script)} className={liked.includes(script.id) ? 'liked' : ''}><Heart size={14} fill={liked.includes(script.id) ? 'currentColor' : 'none'} /> {niceCount(script.likes)}</button></div>
+          <button className={`save-button ${saved.includes(script.id) ? 'is-saved' : ''}`} onClick={() => toggleSave(script)} aria-label="Save script"><Bookmark size={15} /></button>
+        </div>
+      </div>
+    </article>
+  )
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+          <span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span>
+          <span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span>
+        </a>
+        <nav className={`main-nav ${mobileMenu ? 'nav-open' : ''}`}>
+          {['Discover', 'Browse', 'Collections', 'Community'].map((item) =>
+            <button key={item} className={activeTab === item ? 'nav-link active' : 'nav-link'} onClick={() => {
+              setActiveTab(item)
+              if (item === 'Browse') goToScripts()
+              else if (item === 'Collections' && !session) setModal('login')
+              else if (item === 'Collections') window.location.assign('/profile.html?tab=saved')
+              else if (item === 'Community') notify('Join the conversation in our Discord community.')
+              setMobileMenu(false)
+            }}>{item}</button>
+          )}
+          <a className="nav-link page-nav-link" href="/rules.html">Rules</a>
+          <a className="nav-link page-nav-link" href="/profile.html">Profile</a>
+          {isAdmin && <a className="nav-link page-nav-link" href="/admin.html">Admin</a>}
+        </nav>
+        <div className="top-actions">
+          <a className="discord-link" href="https://discord.com" target="_blank" rel="noreferrer"><img className="discord-icon" src="/assets/discord-mark.svg" alt="" /> Discord <ArrowUpRight size={12} /></a>
+          <span className="top-divider" />
+          {session
+            ? <div className="user-menu"><a className="user-pill" href="/profile.html"><span className="user-avatar">U</span><ChevronDown size={14} /></a><button className="signout-button" onClick={signOut}>Sign out</button></div>
+            : <a className="login-button" href="/login.html"><LogIn size={15} /> Log in</a>}
+          <a className="signup-button" href={session ? '/upload.html' : '/login.html?mode=signup'}>{session ? <Upload size={16} /> : <Plus size={16} />} {session ? 'Upload script' : 'Sign up'}</a>
+        </div>
+        <button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X size={21} /> : <Menu size={21} />}</button>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
+          <div className="hero-inner">
+            <div className="hero-copy">
+              <div className="eyebrow"><span className="eyebrow-dot" /> READABLE LUAU CREATOR COMMUNITY</div>
+              <h1>The home of<br /><span>Roblox scripts.</span></h1>
+              <p className="hero-description">Discover thoughtful scripts, share what you build, and learn from clear, readable code.</p>
+              <form className={`hero-search ${searchOpen ? 'search-focused' : ''}`} onSubmit={(event) => { event.preventDefault(); goToScripts() }}>
+                <Search size={19} />
+                <input value={query} onFocus={() => setSearchOpen(true)} onBlur={() => setSearchOpen(false)} onChange={(event) => setQuery(event.target.value)} placeholder="Search scripts, games, or creators..." aria-label="Search scripts" />
+                {query && <button className="clear-search" type="button" onClick={() => setQuery('')} aria-label="Clear search"><X size={16} /></button>}
+                <button className="search-submit" type="submit">Search <span>↵</span></button>
+              </form>
+              <div className="hero-meta"><span><span className="online-dot" /> Creator community</span><span className="meta-separator" /><span>No obfuscated code</span></div>
+            </div>
+            <div className="hero-showcase">
+              <div className="showcase-orbit orbit-a" /><div className="showcase-orbit orbit-b" />
+              <div className="showcase-card">
+                <div className="showcase-head"><span className="showcase-status"><span /> CREATOR LIBRARY</span><button onClick={goToScripts}><ArrowUpRight size={15} /></button></div>
+                <div className="showcase-icon"><Code2 size={27} /></div>
+                <h3>Your next idea<br />starts right here.</h3>
+                <p>Explore clear, documented Luau<br />and learn how each script works.</p>
+                <div className="showcase-bottom"><Code2 size={14} /><span>Browse, learn, and create</span><ArrowRight size={13} className="showcase-rating" /></div>
+              </div>
+              <div className="floating-chip chip-one"><span className="chip-icon"><Sparkles size={14} /></span><span><b>Readable code</b><small>Built to learn from</small></span><Check size={14} className="chip-check" /></div>
+              <div className="floating-chip chip-two"><span className="mini-code"><Code2 size={14} /></span><span><b>Made by creators</b><small>Shared with care</small></span></div>
+              <div className="showcase-gridlines" />
+            </div>
+          </div>
+          <div className="hero-bottom-line" />
+        </section>
+
+        <div className="page-layout library-only">
+          <section className="content" id="scripts">
+            <div className="content-heading">
+              <div><div className="section-kicker"><span /> THE SCRIPT LIBRARY</div><h2>Find your next <span>favorite.</span></h2><p>Community-made Roblox Lua scripts. Clear, readable, and ready to explore.</p></div>
+              <button className="upload-outline" onClick={() => session ? window.location.assign('/upload.html') : setModal('login')}><Upload size={15} /> Share a script</button>
+            </div>
+            <div className="library-toolbar">
+              <div className="results-count"><span className={isSupabaseConfigured ? 'results-live' : 'results-offline'} /> <b>{filtered.length}</b> public scripts <span className="toolbar-divider">·</span> {isSupabaseConfigured ? 'latest uploads' : 'database not connected'}</div>
+            </div>
+            {isLoading
+              ? <div className="script-grid">{Array.from({ length: 6 }, (_, index) => <div className="script-skeleton" key={index}><div className="skeleton-art" /><div className="skeleton-line skeleton-title" /><div className="skeleton-line" /><div className="skeleton-line skeleton-short" /></div>)}</div>
+              : filtered.length
+              ? <div className="script-grid">{filtered.map((script, index) => <Card script={script} index={index} key={script.id} />)}</div>
+              : <div className="empty-state"><div>{loadError ? <CircleAlert size={24} /> : isSupabaseConfigured ? <Search size={24} /> : <Code2 size={24} />}</div><h3>{loadError ? 'Scripts could not be loaded' : isSupabaseConfigured ? 'No scripts found' : 'Connect your database'}</h3><p>{loadError || (isSupabaseConfigured ? 'Try another search.' : 'Add Supabase credentials to load real public scripts.')}</p>{isSupabaseConfigured && !loadError && <button onClick={() => setQuery('')}>Clear search</button>}</div>}
+            <div className="catalog-foot"><span>{isSupabaseConfigured ? <>Showing <b>{filtered.length}</b> of {scripts.length} public scripts</> : 'Public scripts load from your Supabase project'}</span><button onClick={() => notify(isSupabaseConfigured ? 'Showing public scripts from Supabase.' : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to connect Supabase.', !isSupabaseConfigured)}>{isSupabaseConfigured ? 'Latest uploads' : 'Setup required'} <Check size={14} /></button></div>
+            <section className="community-banner"><div className="banner-art"><div className="banner-spark spark-a">✳</div><div className="banner-spark spark-b">✦</div><div className="banner-code"><Code2 size={25} /></div><div className="banner-orbit" /></div><div className="banner-copy"><span>MADE BETTER TOGETHER</span><h3>Got something good<br />to share?</h3><p>Help another creator build something great.</p><button onClick={() => session ? window.location.assign('/upload.html') : setModal('signup')}>Share your first script <ArrowRight size={15} /></button></div><div className="banner-stat"><strong><Code2 size={19} /></strong><small>Readable Lua</small><span className="stat-divider" /><strong><ShieldCheck size={18} /></strong><small>Creator community</small></div></section>
+          </section>
+        </div>
+      </main>
+
+      <footer className="footer">
+        <div className="footer-main">
+          <a className="brand footer-brand" href="#"><span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span><span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span></a>
+          <p>The home of Roblox scripts.<br />Made for the people who make things.</p>
+          <div className="footer-social">
+            <a href="https://discord.com" target="_blank" rel="noreferrer"><img className="discord-icon" src="/assets/discord-mark.svg" alt="" /> Discord <ArrowUpRight size={12} /></a>
+            <a href="https://github.com" target="_blank" rel="noreferrer"><Code2 size={15} /> GitHub <ArrowUpRight size={12} /></a>
+          </div>
+        </div>
+        <div className="footer-links">
+          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/login.html?mode=signup">Community</a></div>
+          <div><b>COMMUNITY</b><a href="/index.html">About us</a><a href="/rules.html">Community rules</a></div>
+          <div><b>LEGAL</b><a href="/terms.html">Terms of service</a><a href="/privacy.html">Privacy policy</a><a href="/rules.html">Responsible use</a></div>
+        </div>
+        <div className="footer-bottom"><span>© 2026 ScriptsForExe.net. Built for creators.</span><span>Not affiliated with Roblox Corporation.</span></div>
+      </footer>
+
+      {modal && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null) }}>
+          <section className="dialog form-dialog">
+            <div className="dialog-head">
+              <a className="brand mini-brand" href="#"><span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span><span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span></a>
+              <button className="icon-button" onClick={() => setModal(null)}><X size={18} /></button>
+            </div>
+            <div className="dialog-icon"><UserRound size={20} /></div>
+            <h2>{modal === 'signup' ? 'Join the community.' : 'Welcome back.'}</h2>
+            <p className="form-subtitle">{modal === 'signup' ? 'Your next big idea starts here.' : 'Pick up right where you left off.'}</p>
+            <form className="dialog-form" onSubmit={handleAuth}>
+              {modal === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} placeholder="your_creator_name" /></label>}
+              <label>Email address<input name="email" type="email" required placeholder="you@example.com" /></label>
+              <label>Password<input name="password" type="password" required minLength={8} placeholder="At least 8 characters" /></label>
+              <button className="primary-action form-submit" type="submit"><LogIn size={15} /> {modal === 'signup' ? 'Create account' : 'Log in'}</button>
+            </form>
+            <p className="auth-switch">{modal === 'signup' ? 'Already have an account?' : 'New around here?'} <button onClick={() => setModal(modal === 'signup' ? 'login' : 'signup')}>{modal === 'signup' ? 'Log in' : 'Create an account'}</button></p>
+            <p className="config-hint">{isSupabaseConfigured ? 'Secure sign-in powered by Supabase.' : 'Accounts activate after connecting your Supabase project.'}</p>
+          </section>
+        </div>
+      )}
+
+      {toast && <div className={toastError ? 'toast toast-error' : 'toast'}><span className="toast-icon">{toastError ? <CircleAlert size={14} /> : <Check size={14} />}</span>{toast}<button onClick={() => setToast('')}><X size={14} /></button></div>}
+    </div>
+  )
+}
+
+function App() {
+  const page = window.location.pathname.split('/').pop()?.toLowerCase()
+  if (page === 'login.html') return <LoginPage />
+  if (page === 'profile.html') return <ProfilePage />
+  if (page === 'admin.html') return <AdminPage />
+  if (page === 'ban.html') return <BanPage />
+  if (page === 'warn.html') return <WarnPage />
+  if (page === 'lockdown.html') return <LockdownPage />
+  if (page === 'rules.html') return <LegalPage document="rules" />
+  if (page === 'terms.html') return <LegalPage document="terms" />
+  if (page === 'privacy.html') return <LegalPage document="privacy" />
+  return <HomePage />
+}
+
+export default App

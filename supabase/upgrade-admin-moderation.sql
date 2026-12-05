@@ -1,0 +1,498 @@
+alter table public.profiles add column if not exists verified boolean not null default false;
+
+alter table public.scripts
+  add column if not exists moderation_status text not null default 'active'
+  check (moderation_status in ('active', 'banned'));
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer
+set search_path = public
+as $$
+  select coalesce(auth.role() = 'service_role', false)
+    or exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+create table if not exists public.user_warnings (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  admin_id uuid references public.profiles(id) on delete set null,
+  reason text not null check (char_length(reason) between 5 and 2000),
+  acknowledged_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.user_warnings add column if not exists acknowledged_at timestamptz;
+
+create table if not exists public.user_good_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  admin_id uuid references public.profiles(id) on delete set null,
+  message text not null check (char_length(message) between 5 and 2000),
+  acknowledged_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.warning_removal_requests (
+  id uuid primary key default gen_random_uuid(),
+  warning_id uuid references public.user_warnings(id) on delete set null,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  warning_reason text not null,
+  request_message text not null check (char_length(request_message) between 5 and 1000),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'denied')),
+  admin_note text,
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists warning_removal_one_pending_per_warning
+  on public.warning_removal_requests (warning_id)
+  where status = 'pending' and warning_id is not null;
+
+create table if not exists public.site_settings (
+  id integer primary key check (id = 1),
+  is_locked boolean not null default false,
+  lockdown_message text not null default 'The site is temporarily unavailable while we perform maintenance.',
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+insert into public.site_settings (id) values (1) on conflict (id) do nothing;
+
+create or replace function public.site_is_locked()
+returns boolean language sql stable security definer
+set search_path = public
+as $$
+  select coalesce((select is_locked from public.site_settings where id = 1), false);
+$$;
+
+create or replace function public.create_profile_for_user()
+returns trigger language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if public.site_is_locked() then
+    raise exception 'Sign-up is unavailable while the site is in lockdown.';
+  end if;
+  insert into public.profiles (id, username)
+  values (new.id, coalesce(nullif(new.raw_user_meta_data->>'username', ''), 'creator_' || left(new.id::text, 8)));
+  return new;
+end;
+$$;
+
+drop function if exists public.admin_issue_warning(uuid, text);
+create or replace function public.admin_issue_warning(target_user_id uuid, warning_reason text, positive_message text)
+returns uuid language plpgsql security definer
+set search_path = public
+as $$
+declare
+  created_warning_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required.';
+  end if;
+  if target_user_id is null or not exists (select 1 from public.profiles where id = target_user_id) then
+    raise exception 'The selected account does not exist.';
+  end if;
+  warning_reason := nullif(btrim(warning_reason), '');
+  positive_message := nullif(btrim(positive_message), '');
+  if warning_reason is null and positive_message is null then
+    raise exception 'Provide a warning, a private positive message, or both.';
+  end if;
+  if warning_reason is not null and char_length(warning_reason) not between 5 and 2000 then
+    raise exception 'Warning details must be between 5 and 2000 characters.';
+  end if;
+  if positive_message is not null and char_length(positive_message) not between 5 and 2000 then
+    raise exception 'The positive message must be between 5 and 2000 characters.';
+  end if;
+
+  if warning_reason is not null then
+    insert into public.user_warnings (user_id, admin_id, reason)
+    values (target_user_id, auth.uid(), warning_reason)
+    returning id into created_warning_id;
+  end if;
+  if positive_message is not null then
+    insert into public.user_good_messages (user_id, admin_id, message)
+    values (target_user_id, auth.uid(), positive_message);
+  end if;
+  return created_warning_id;
+end;
+$$;
+
+create table if not exists public.account_moderation (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  is_banned boolean not null default false,
+  ban_reason text,
+  posting_locked boolean not null default false,
+  posting_lock_reason text,
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.can_post()
+returns boolean language sql stable security definer
+set search_path = public
+as $$
+  select public.is_admin() or (not public.site_is_locked() and exists (
+    select 1 from public.profiles p
+    left join public.account_moderation m on m.user_id = p.id
+    where p.id = auth.uid()
+      and not coalesce(m.is_banned, false)
+      and not coalesce(m.posting_locked, false)
+  ));
+$$;
+
+create or replace function public.can_use_account()
+returns boolean language sql stable security definer
+set search_path = public
+as $$
+  select public.is_admin() or (not public.site_is_locked() and exists (
+    select 1 from public.profiles p
+    left join public.account_moderation m on m.user_id = p.id
+    where p.id = auth.uid() and not coalesce(m.is_banned, false)
+  ));
+$$;
+
+create or replace function public.acknowledge_user_good_message(target_message_id uuid)
+returns void language plpgsql security definer
+set search_path = public
+as $$
+begin
+  update public.user_good_messages
+  set acknowledged_at = coalesce(acknowledged_at, now())
+  where id = target_message_id and user_id = auth.uid() and public.can_use_account();
+  if not found then
+    raise exception 'Message not found or it does not belong to this account.';
+  end if;
+end;
+$$;
+
+create or replace function public.request_warning_removal(target_warning_id uuid, request_details text)
+returns uuid language plpgsql security definer
+set search_path = public
+as $$
+declare
+  target_reason text;
+  created_request_id uuid;
+begin
+  if auth.uid() is null or not public.can_use_account() then
+    raise exception 'Sign in with an active account to request warning removal.';
+  end if;
+  if request_details is null or char_length(btrim(request_details)) not between 5 and 1000 then
+    raise exception 'Your request must be between 5 and 1000 characters.';
+  end if;
+  select reason into target_reason from public.user_warnings
+  where id = target_warning_id and user_id = auth.uid();
+  if not found then
+    raise exception 'Warning not found or it does not belong to this account.';
+  end if;
+
+  insert into public.warning_removal_requests (warning_id, user_id, warning_reason, request_message)
+  values (target_warning_id, auth.uid(), target_reason, btrim(request_details))
+  returning id into created_request_id;
+  return created_request_id;
+exception
+  when unique_violation then
+    raise exception 'A removal request is already pending for this warning.';
+end;
+$$;
+
+create or replace function public.admin_review_warning_removal(target_request_id uuid, approve boolean, review_note text default null)
+returns void language plpgsql security definer
+set search_path = public
+as $$
+declare
+  target_warning_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required.';
+  end if;
+  if review_note is not null and char_length(btrim(review_note)) > 1000 then
+    raise exception 'Admin notes cannot exceed 1000 characters.';
+  end if;
+  select warning_id into target_warning_id from public.warning_removal_requests
+  where id = target_request_id and status = 'pending'
+  for update;
+  if not found then
+    raise exception 'Pending removal request not found.';
+  end if;
+
+  update public.warning_removal_requests
+  set status = case when approve then 'approved' else 'denied' end,
+      admin_note = nullif(btrim(review_note), ''),
+      reviewed_by = auth.uid(),
+      updated_at = now()
+  where id = target_request_id;
+  if approve and target_warning_id is not null then
+    delete from public.user_warnings where id = target_warning_id;
+  end if;
+end;
+$$;
+
+create or replace function public.admin_delete_warning(target_warning_id uuid)
+returns void language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required.';
+  end if;
+  update public.warning_removal_requests
+  set status = 'approved',
+      admin_note = 'Removed by an administrator.',
+      reviewed_by = auth.uid(),
+      updated_at = now()
+  where warning_id = target_warning_id and status = 'pending';
+  delete from public.user_warnings where id = target_warning_id;
+  if not found then
+    raise exception 'Warning not found.';
+  end if;
+end;
+$$;
+
+create or replace function public.admin_set_site_lockdown(lock_enabled boolean, lock_message text)
+returns void language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required.';
+  end if;
+  if lock_message is null or char_length(btrim(lock_message)) not between 5 and 2000 then
+    raise exception 'The lockdown message must be between 5 and 2000 characters.';
+  end if;
+  insert into public.site_settings (id, is_locked, lockdown_message, updated_by, updated_at)
+  values (1, lock_enabled, btrim(lock_message), auth.uid(), now())
+  on conflict (id) do update
+  set is_locked = excluded.is_locked,
+      lockdown_message = excluded.lockdown_message,
+      updated_by = excluded.updated_by,
+      updated_at = excluded.updated_at;
+end;
+$$;
+
+create or replace function public.acknowledge_user_warning(target_warning_id uuid)
+returns void language plpgsql security definer
+set search_path = public
+as $$
+begin
+  update public.user_warnings
+  set acknowledged_at = coalesce(acknowledged_at, now())
+  where id = target_warning_id and user_id = auth.uid() and public.can_use_account();
+  if not found then
+    raise exception 'Warning not found or it does not belong to this account.';
+  end if;
+end;
+$$;
+
+revoke all on function public.acknowledge_user_warning(uuid) from public;
+grant execute on function public.acknowledge_user_warning(uuid) to authenticated;
+revoke all on function public.acknowledge_user_good_message(uuid) from public;
+grant execute on function public.acknowledge_user_good_message(uuid) to authenticated;
+revoke all on function public.request_warning_removal(uuid, text) from public;
+grant execute on function public.request_warning_removal(uuid, text) to authenticated;
+revoke all on function public.admin_review_warning_removal(uuid, boolean, text) from public;
+grant execute on function public.admin_review_warning_removal(uuid, boolean, text) to authenticated;
+revoke all on function public.admin_delete_warning(uuid) from public;
+grant execute on function public.admin_delete_warning(uuid) to authenticated;
+revoke all on function public.admin_set_site_lockdown(boolean, text) from public;
+grant execute on function public.admin_set_site_lockdown(boolean, text) to authenticated;
+revoke all on function public.admin_issue_warning(uuid, text, text) from public;
+grant execute on function public.admin_issue_warning(uuid, text, text) to authenticated;
+
+create or replace function public.protect_profile_fields()
+returns trigger language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    new.id := old.id;
+    new.role := old.role;
+    new.verified := old.verified;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.protect_script_metrics()
+returns trigger language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    if tg_op = 'INSERT' then
+      new.featured := false;
+      new.views := 0;
+      new.moderation_status := 'active';
+    else
+      new.author_id := old.author_id;
+      new.featured := old.featured;
+      new.views := old.views;
+      new.created_at := old.created_at;
+      new.moderation_status := old.moderation_status;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop policy if exists "Categories are public" on public.categories;
+create policy "Categories are public" on public.categories for select using (not public.site_is_locked() or public.is_admin());
+drop policy if exists "Profiles are public" on public.profiles;
+create policy "Profiles are public" on public.profiles for select
+  using (not public.site_is_locked() or id = auth.uid() or public.is_admin());
+
+drop policy if exists "Public scripts are readable" on public.scripts;
+create policy "Public scripts are readable" on public.scripts for select
+  using (public.is_admin() or (not public.site_is_locked() and ((visibility = 'public' and moderation_status = 'active') or author_id = auth.uid())));
+
+drop policy if exists "Users create own scripts" on public.scripts;
+create policy "Users create own scripts" on public.scripts for insert
+  with check (author_id = auth.uid() and public.can_post());
+drop policy if exists "Users update own scripts" on public.scripts;
+create policy "Users update own scripts" on public.scripts for update
+  using ((author_id = auth.uid() and public.can_post()) or public.is_admin())
+  with check (((author_id = auth.uid() and public.can_post()) or public.is_admin()) and (not featured or public.is_admin()));
+drop policy if exists "Users delete own scripts" on public.scripts;
+create policy "Users delete own scripts" on public.scripts for delete
+  using ((author_id = auth.uid() and public.can_use_account()) or public.is_admin());
+
+drop policy if exists "Signed-in users comment" on public.comments;
+create policy "Signed-in users comment" on public.comments for insert
+  with check (author_id = auth.uid() and public.can_post());
+
+drop policy if exists "Users update own profile" on public.profiles;
+create policy "Users update own profile" on public.profiles for update
+  using (auth.uid() = id and public.can_use_account())
+  with check (auth.uid() = id and public.can_use_account());
+
+drop policy if exists "Users manage own likes" on public.script_likes;
+create policy "Users manage own likes" on public.script_likes for insert
+  with check (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users update own likes" on public.script_likes;
+create policy "Users update own likes" on public.script_likes for update
+  using (user_id = auth.uid() and public.can_use_account())
+  with check (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users remove own likes" on public.script_likes;
+create policy "Users remove own likes" on public.script_likes for delete
+  using (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Likes are public" on public.script_likes;
+create policy "Likes are public" on public.script_likes for select
+  using (not public.site_is_locked() or public.is_admin());
+
+drop policy if exists "Script feedback is public" on public.script_feedback;
+create policy "Script feedback is public" on public.script_feedback for select
+  using (not public.site_is_locked() or public.is_admin());
+drop policy if exists "Users create own script feedback" on public.script_feedback;
+create policy "Users create own script feedback" on public.script_feedback for insert
+  with check (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users update own script feedback" on public.script_feedback;
+create policy "Users update own script feedback" on public.script_feedback for update
+  using (user_id = auth.uid() and public.can_use_account())
+  with check (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users remove own script feedback" on public.script_feedback;
+create policy "Users remove own script feedback" on public.script_feedback for delete
+  using (user_id = auth.uid() and public.can_use_account());
+
+drop policy if exists "Users read own saved scripts" on public.saved_scripts;
+create policy "Users read own saved scripts" on public.saved_scripts for select
+  using (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users manage own saved scripts" on public.saved_scripts;
+create policy "Users manage own saved scripts" on public.saved_scripts for insert
+  with check (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users remove own saved scripts" on public.saved_scripts;
+create policy "Users remove own saved scripts" on public.saved_scripts for delete
+  using (user_id = auth.uid() and public.can_use_account());
+
+drop policy if exists "Users update own comments" on public.comments;
+create policy "Users update own comments" on public.comments for update
+  using ((author_id = auth.uid() and public.can_post()) or public.is_admin())
+  with check ((author_id = auth.uid() and public.can_post()) or public.is_admin());
+drop policy if exists "Users delete own comments" on public.comments;
+create policy "Users delete own comments" on public.comments for delete
+  using ((author_id = auth.uid() and public.can_use_account()) or public.is_admin());
+drop policy if exists "Comments are public" on public.comments;
+create policy "Comments are public" on public.comments for select
+  using (not public.site_is_locked() or public.is_admin());
+
+drop policy if exists "Users manage own comment likes" on public.comment_likes;
+create policy "Users manage own comment likes" on public.comment_likes for insert
+  with check (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users remove own comment likes" on public.comment_likes;
+create policy "Users remove own comment likes" on public.comment_likes for delete
+  using (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Comment likes are public" on public.comment_likes;
+create policy "Comment likes are public" on public.comment_likes for select
+  using (not public.site_is_locked() or public.is_admin());
+
+drop policy if exists "Users submit reports" on public.reports;
+create policy "Users submit reports" on public.reports for insert
+  with check (reporter_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users read own reports" on public.reports;
+create policy "Users read own reports" on public.reports for select
+  using ((reporter_id = auth.uid() and public.can_use_account()) or public.is_admin());
+drop policy if exists "Admins review reports" on public.reports;
+create policy "Admins review reports" on public.reports for update
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "Users read own notifications" on public.notifications;
+create policy "Users read own notifications" on public.notifications for select
+  using (user_id = auth.uid() and public.can_use_account());
+drop policy if exists "Users update own notifications" on public.notifications;
+create policy "Users update own notifications" on public.notifications for update
+  using (user_id = auth.uid() and public.can_use_account())
+  with check (user_id = auth.uid() and public.can_use_account());
+
+alter table public.user_warnings enable row level security;
+alter table public.user_good_messages enable row level security;
+alter table public.warning_removal_requests enable row level security;
+alter table public.site_settings enable row level security;
+alter table public.account_moderation enable row level security;
+drop policy if exists "Users read own warnings" on public.user_warnings;
+create policy "Users read own warnings" on public.user_warnings for select
+  using ((user_id = auth.uid() and public.can_use_account()) or public.is_admin());
+drop policy if exists "Admins manage warnings" on public.user_warnings;
+create policy "Admins manage warnings" on public.user_warnings for all
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "Users read own positive messages" on public.user_good_messages;
+create policy "Users read own positive messages" on public.user_good_messages for select
+  using ((user_id = auth.uid() and public.can_use_account()) or public.is_admin());
+drop policy if exists "Users read own warning removal requests" on public.warning_removal_requests;
+create policy "Users read own warning removal requests" on public.warning_removal_requests for select
+  using ((user_id = auth.uid() and public.can_use_account()) or public.is_admin());
+drop policy if exists "Site lockdown status is public" on public.site_settings;
+create policy "Site lockdown status is public" on public.site_settings for select using (true);
+drop policy if exists "Users read own moderation state" on public.account_moderation;
+create policy "Users read own moderation state" on public.account_moderation for select
+  using (user_id = auth.uid() or public.is_admin());
+drop policy if exists "Admins manage account moderation" on public.account_moderation;
+create policy "Admins manage account moderation" on public.account_moderation for all
+  using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "Admins delete profile media" on storage.objects;
+create policy "Admins delete profile media" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'profile-media' and public.is_admin());
+drop policy if exists "Users upload own profile media" on storage.objects;
+create policy "Users upload own profile media" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'profile-media' and (storage.foldername(name))[1] = auth.uid()::text and public.can_use_account());
+drop policy if exists "Users update own profile media" on storage.objects;
+create policy "Users update own profile media" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'profile-media' and (storage.foldername(name))[1] = auth.uid()::text and public.can_use_account())
+  with check (bucket_id = 'profile-media' and (storage.foldername(name))[1] = auth.uid()::text and public.can_use_account());
+drop policy if exists "Users delete own profile media" on storage.objects;
+create policy "Users delete own profile media" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'profile-media' and (storage.foldername(name))[1] = auth.uid()::text and public.can_use_account());
+
+revoke all on public.user_warnings from public, anon, authenticated;
+grant select on public.user_warnings to authenticated;
+revoke all on public.user_good_messages, public.warning_removal_requests from public, anon, authenticated;
+grant select on public.user_good_messages, public.warning_removal_requests to authenticated;
+revoke all on public.site_settings from public, anon, authenticated;
+grant select on public.site_settings to anon, authenticated;
+grant select, insert, update, delete on public.account_moderation to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.site_is_locked() to anon, authenticated;
+grant execute on function public.can_post() to anon, authenticated;
+grant execute on function public.can_use_account() to anon, authenticated;
+grant select, insert, update on public.reports to authenticated;
+
+notify pgrst, 'reload schema';
