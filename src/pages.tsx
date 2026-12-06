@@ -248,7 +248,7 @@ export function LoginPage() {
         password,
         options: {
           data: { username },
-          emailRedirectTo: new URL('/login', window.location.origin).toString(),
+          emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
         },
       })
       : await supabase.auth.signInWithPassword({ email, password })
@@ -291,6 +291,62 @@ export function LoginPage() {
         {status && <Notice error={error}>{status}</Notice>}
         {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login' : '/login?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
         <p className="auth-page-legal">By continuing, you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
+      </section>
+    </PageFrame>
+  )
+}
+
+export function CompletedPage() {
+  const [status, setStatus] = useState('Confirming your email…')
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    const client = supabase
+    if (!client) {
+      setError(true)
+      setStatus('Email confirmation is unavailable because Supabase is not configured.')
+      return
+    }
+
+    let active = true
+    let redirecting = false
+    const redirectToDashboard = () => {
+      if (redirecting) return
+      redirecting = true
+      window.location.replace('/dashboard')
+    }
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      if (session) redirectToDashboard()
+    })
+
+    client.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return
+      if (sessionError) {
+        setError(true)
+        setStatus(`Could not complete email confirmation: ${sessionError.message}`)
+      } else if (data.session) {
+        redirectToDashboard()
+      } else {
+        setError(true)
+        setStatus('The email link was opened, but no signed-in session was returned. Please log in to continue.')
+      }
+    })
+
+    return () => {
+      active = false
+      listener.subscription.unsubscribe()
+    }
+  }, [])
+
+  return (
+    <PageFrame current="login">
+      <section className="auth-page-card">
+        <div className="auth-page-emblem"><Check size={23} /></div>
+        <div className="standalone-eyebrow">ACCOUNT CONFIRMATION</div>
+        <h1>Email link received.</h1>
+        <p className="standalone-intro">We’re finishing your account confirmation.</p>
+        <Notice error={error}>{status}</Notice>
+        {error && <a className="page-primary-link" href="/login">Go to login <ArrowRight size={16} /></a>}
       </section>
     </PageFrame>
   )

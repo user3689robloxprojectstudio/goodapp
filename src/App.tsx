@@ -5,7 +5,7 @@ import {
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
-import { AdminPage, DashboardPage, LegalPage, LoginPage, PageFrame, ProfilePage, useIsAdmin } from './pages'
+import { AdminPage, CompletedPage, DashboardPage, LegalPage, LoginPage, PageFrame, ProfilePage, useIsAdmin } from './pages'
 import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -222,7 +222,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
         password,
         options: {
           data: { username },
-          emailRedirectTo: new URL('/login', window.location.origin).toString(),
+          emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
         },
       })
       : await supabase.auth.signInWithPassword({ email, password })
@@ -390,6 +390,7 @@ function App() {
   if (page === 'creators') return <CreatorsPage />
   if (page === 'dashboard') return <DashboardPage />
   if (page === 'login') return <LoginPage />
+  if (page === 'completed') return <CompletedPage />
   if (page === 'profile') return <ProfilePage />
   if (page === 'admin') return <AdminPage />
   if (page === 'ban') return <BanPage />

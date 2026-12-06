@@ -12,6 +12,7 @@ export default defineConfig({
       input: {
         main: resolve(root, 'index.html'),
         notFound: resolve(root, '404.html'),
+        completed: resolve(root, 'completed.html'),
         explore: resolve(root, 'explore.html'),
         creators: resolve(root, 'creators.html'),
         dashboard: resolve(root, 'dashboard.html'),
