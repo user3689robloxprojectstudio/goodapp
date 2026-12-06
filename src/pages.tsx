@@ -126,7 +126,7 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
       {authMessage && <div className="standalone-auth-status" role="alert">{authMessage}</div>}
       <main className="standalone-main">{children}</main>
       <footer className="standalone-footer">
-        <span>© 2026 ScriptsForExe.net</span>
+        <span>© 2026 ScriptsForExe.net Built with love from HyperCheat ❤️</span>
         <div><a href="/rules.html">Community rules</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
       </footer>
     </div>

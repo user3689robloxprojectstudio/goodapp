@@ -354,7 +354,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           <div><b>COMMUNITY</b><a href="/index.html">About us</a><a href="/rules.html">Community rules</a></div>
           <div><b>LEGAL</b><a href="/terms.html">Terms of service</a><a href="/privacy.html">Privacy policy</a><a href="/rules.html">Responsible use</a></div>
         </div>
-        <div className="footer-bottom"><span>© 2026 ScriptsForExe.net. Built for creators.</span><span>Not affiliated with Roblox Corporation.</span></div>
+        <div className="footer-bottom"><span>© 2026 ScriptsForExe.net. Built with love from HyperCheat ❤️.</span><span>Not affiliated with Roblox Corporation.</span></div>
       </footer>
 
       {modal && (
