@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/home", "destination": "/index.html" },
+    { "source": "/explore", "destination": "/explore.html" },
+    { "source": "/creators", "destination": "/creators.html" },
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/login", "destination": "/login.html" },
+    { "source": "/profile", "destination": "/profile.html" },
+    { "source": "/upload", "destination": "/upload.html" },
+    { "source": "/script", "destination": "/script.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/ban", "destination": "/ban.html" },
+    { "source": "/warn", "destination": "/warn.html" },
+    { "source": "/lockdown", "destination": "/lockdown.html" },
+    { "source": "/rules", "destination": "/rules.html" },
+    { "source": "/terms", "destination": "/terms.html" },
+    { "source": "/privacy", "destination": "/privacy.html" }
+  ]
+}
