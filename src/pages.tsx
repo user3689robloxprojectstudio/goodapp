@@ -571,7 +571,7 @@ export function ProfilePage() {
               </div>
               <div className="profile-overview">
                 <div className="standalone-eyebrow">CREATOR PROFILE</div>
-                <h1>{profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h1>
+                <h1>{profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{profile.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</h1>
                 <p>{profile.bio || 'This creator has not added a bio yet.'}</p>
                 <SocialLinks links={profile.social_links} />
                 <span>Member since {new Date(profile.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}</span>
@@ -807,7 +807,7 @@ export function DashboardPage() {
               : <>
                 <header className="dashboard-page-heading">
                   <span className="standalone-eyebrow"><LayoutDashboard size={14} /> CREATOR DASHBOARD</span>
-                  <h1>Hello, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h1>
+                  <h1>Hello, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{profile.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</h1>
                   <p>Your scripts and account settings, all in one place.</p>
                 </header>
                 <div className="dashboard-layout">
@@ -822,7 +822,7 @@ export function DashboardPage() {
                     <section className="dashboard-welcome-card" id="overview">
                       <div className="dashboard-welcome-profile">
                         <span className="dashboard-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.username.slice(0, 1).toUpperCase()}</span>
-                        <div><h2>Welcome back, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h2><p>{profile.bio || 'Add a short bio in Settings to introduce yourself.'}</p></div>
+                        <div><h2>Welcome back, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{profile.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</h2><p>{profile.bio || 'Add a short bio in Settings to introduce yourself.'}</p></div>
                       </div>
                       <a className="page-secondary-link" href="/profile">View public profile <ArrowRight size={14} /></a>
                     </section>
@@ -1034,7 +1034,7 @@ export function AdminPage() {
                   </section>
                   <section className="admin-section"><div className="admin-section-heading"><div><h2>Users</h2><p>Recent registered creator accounts. Manage administrator access, bans, warnings, posting locks, verification, and profile images.</p></div><UserRound size={19} /></div>
                     <div className="admin-row-actions admin-management-links"><a className="page-secondary-link" href="/ban">Manage bans</a><a className="page-secondary-link" href="/warn">Send a warning</a><a className="page-secondary-link" href="/lockdown">Website lockdown</a></div>
-                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" disabled={user.id === session.id} onClick={() => setAdminRole(user)}>{user.role === 'admin' ? 'Remove admin' : 'Make admin'}</button><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
+                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{user.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" disabled={user.id === session.id} onClick={() => setAdminRole(user)}>{user.role === 'admin' ? 'Remove admin' : 'Make admin'}</button><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
                   </section>
                 </>}
         {status && !authorized && error && <Notice error>{status}</Notice>}

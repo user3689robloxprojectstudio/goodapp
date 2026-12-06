@@ -18,6 +18,7 @@ type Script = {
   category: string
   author: string
   authorVerified: boolean
+  authorIsMod: boolean
   views: number
   featured: boolean
   likes: number
@@ -65,7 +66,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession ? { id: nextSession.user.id, email: nextSession.user.email } : null)
     })
-    supabase.from('scripts').select('id,title,game_name,game_icon_url,featured,description,thumbnail_url,views,created_at,category_id,profiles!scripts_author_id_fkey(username,verified),categories(name),script_likes(value)')
+    supabase.from('scripts').select('id,title,game_name,game_icon_url,featured,description,thumbnail_url,views,created_at,category_id,profiles!scripts_author_id_fkey(username,verified,role),categories(name),script_likes(value)')
       .eq('visibility', 'public').eq('moderation_status', 'active').order('featured', { ascending: false }).order('views', { ascending: false }).order('created_at', { ascending: false }).limit(explore ? 1000 : 50)
       .then(({ data, error }) => {
         if (error) {
@@ -78,12 +79,12 @@ function HomePage({ explore = false }: { explore?: boolean }) {
         }
         if (data) {
           const mapped = data.map((item, index) => {
-            const profile = item.profiles as unknown as { username: string; verified: boolean } | null
+            const profile = item.profiles as unknown as { username: string; verified: boolean; role: string } | null
             const cat = item.categories as unknown as { name: string } | null
             const likes = item.script_likes as unknown as { value: number }[] | null
             return {
               id: item.id, title: item.title, game_name: item.game_name, description: item.description,
-              category: cat?.name ?? 'Learning', author: profile?.username ?? 'creator', authorVerified: profile?.verified ?? false,
+              category: cat?.name ?? 'Learning', author: profile?.username ?? 'creator', authorVerified: profile?.verified ?? false, authorIsMod: profile?.role === 'admin',
               views: Number(item.views), featured: Boolean(item.featured),
               game_icon_url: item.game_icon_url, likes: likes?.filter((like) => like.value === 1).length ?? 0,
               updated: 'Recently', thumbnail_url: item.thumbnail_url,
@@ -239,7 +240,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
       <div className="card-body">
         <button className="card-title" onClick={() => openScript(script)}>{script.title}</button>
         <p className="card-desc">{script.description}</p>
-        <div className="card-author"><span className={`avatar avatar-${index % 5}`}>{script.author.slice(0, 1).toUpperCase()}</span><span>{script.author}{script.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</span><span className="author-dot">·</span><span>{script.updated}</span></div>
+        <div className="card-author"><span className={`avatar avatar-${index % 5}`}>{script.author.slice(0, 1).toUpperCase()}</span><span>{script.author}{script.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{script.authorIsMod && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</span><span className="author-dot">·</span><span>{script.updated}</span></div>
         <div className="card-foot">
           <div className="card-stats"><span><TrendingUp size={14} /> {niceCount(script.views)}</span><button onClick={() => toggleLike(script)} className={liked.includes(script.id) ? 'liked' : ''}><Heart size={14} fill={liked.includes(script.id) ? 'currentColor' : 'none'} /> {niceCount(script.likes)}</button></div>
           <button className={`save-button ${saved.includes(script.id) ? 'is-saved' : ''}`} onClick={() => toggleSave(script)} aria-label="Save script"><Bookmark size={15} /></button>

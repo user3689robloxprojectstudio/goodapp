@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, Bookmark, Check, Code2, Copy, Eye, Flag,
   FileCode2, Gamepad2, MessageCircle, Play, ShieldAlert, ThumbsDown, ThumbsUp, Upload, X,
 } from 'lucide-react'
-import { PageFrame, uploadProfileImage } from './pages'
+import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 
 type SessionInfo = { id: string; email?: string }
@@ -27,9 +27,9 @@ type ScriptRecord = {
   created_at: string
   visibility: string
   category: { name: string } | null
-  author: { username: string; avatar_url: string | null; verified: boolean } | null
+  author: { username: string; avatar_url: string | null; verified: boolean; role: string } | null
 }
-type ScriptComment = { id: string; body: string; created_at: string; author: string; authorVerified: boolean }
+type ScriptComment = { id: string; body: string; created_at: string; author: string; authorVerified: boolean; authorIsMod: boolean }
 type Counts = { likes: number; dislikes: number; works: number; notWorking: number }
 type ReportTarget = { commentId: string | null; label: string }
 
@@ -326,6 +326,7 @@ export function UploadPage() {
 }
 
 export function ScriptDetailPage() {
+  const isAdmin = useIsAdmin()
   const scriptId = new URLSearchParams(window.location.search).get('id')
   const [script, setScript] = useState<ScriptRecord | null>(null)
   const [session, setSession] = useState<SessionInfo | null>(null)
@@ -360,10 +361,10 @@ export function ScriptDetailPage() {
       const [authResult, scriptResult, commentsResult] = await Promise.all([
         supabase.auth.getSession(),
         supabase.from('scripts')
-          .select('id,author_id,title,game_name,game_id,game_url,game_icon_url,video_url,has_key_system,key_type,featured,description,source_code,views,created_at,visibility,profiles!scripts_author_id_fkey(username,avatar_url,verified),categories(name)')
+          .select('id,author_id,title,game_name,game_id,game_url,game_icon_url,video_url,has_key_system,key_type,featured,description,source_code,views,created_at,visibility,profiles!scripts_author_id_fkey(username,avatar_url,verified,role),categories(name)')
           .eq('id', scriptId).maybeSingle(),
         supabase.from('comments')
-          .select('id,body,created_at,profiles!comments_author_id_fkey(username,verified)')
+          .select('id,body,created_at,profiles!comments_author_id_fkey(username,verified,role)')
           .eq('script_id', scriptId).is('parent_id', null).order('created_at', { ascending: false }).limit(100),
       ])
       if (!active) return
@@ -400,7 +401,7 @@ export function ScriptDetailPage() {
         id: string; author_id: string; title: string; game_name: string; game_id: string | null; game_url: string | null
         game_icon_url: string | null; video_url: string | null; has_key_system: boolean; key_type: 'free' | 'paid'; featured: boolean; description: string
         source_code: string; views: number; created_at: string; visibility: string
-        profiles: { username: string; avatar_url: string | null; verified: boolean } | null
+        profiles: { username: string; avatar_url: string | null; verified: boolean; role: string } | null
         categories: { name: string } | null
       }
       setScript({
@@ -425,8 +426,8 @@ export function ScriptDetailPage() {
         setStatus(commentsResult.error.message)
       } else {
         setComments((commentsResult.data ?? []).map((comment) => {
-          const author = comment.profiles as unknown as { username: string; verified: boolean } | null
-          return { id: comment.id, body: comment.body, created_at: comment.created_at, author: author?.username ?? 'creator', authorVerified: author?.verified ?? false }
+          const author = comment.profiles as unknown as { username: string; verified: boolean; role: string } | null
+          return { id: comment.id, body: comment.body, created_at: comment.created_at, author: author?.username ?? 'creator', authorVerified: author?.verified ?? false, authorIsMod: author?.role === 'admin' }
         }))
       }
       setLoading(false)
@@ -551,7 +552,7 @@ export function ScriptDetailPage() {
     const { error: commentError } = await supabase.from('comments').insert(comment)
     setBusy(false)
     if (commentError) { setError(true); setStatus(commentError.message); return }
-    setComments((current) => [{ id: comment.id, body, created_at: comment.created_at, author: 'you', authorVerified: false }, ...current])
+    setComments((current) => [{ id: comment.id, body, created_at: comment.created_at, author: 'you', authorVerified: false, authorIsMod: isAdmin }, ...current])
     formElement.reset()
     setError(false)
     setStatus('Comment posted.')
@@ -626,7 +627,7 @@ export function ScriptDetailPage() {
                 <div className="script-detail-byline">
                   <a className="script-detail-author" href={`/profile?username=${encodeURIComponent(script.author?.username ?? '')}`}>
                     <span className="script-detail-avatar">{script.author?.avatar_url ? <img src={script.author.avatar_url} alt="" /> : (script.author?.username ?? 'C').slice(0, 1).toUpperCase()}</span>
-                    <span><b>{script.author?.username ?? 'Creator'}{script.author?.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Creator</small></span>
+                    <span><b>{script.author?.username ?? 'Creator'}{script.author?.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{script.author?.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</b><small>Creator</small></span>
                   </a>
                   <span><Eye size={14} /> {Number(script.views).toLocaleString()} views</span>
                   <div className="script-game-link">
@@ -655,7 +656,7 @@ export function ScriptDetailPage() {
                       <button className="page-primary-button" type="submit" disabled={busy || Boolean(postingRestriction)}><MessageCircle size={14} /> {busy ? 'Posting…' : 'Post comment'}</button>
                     </form>
                     <div className="script-comment-list">
-                      {comments.map((comment) => <article className="script-comment" key={comment.id}><span className="script-detail-avatar">{comment.author.slice(0, 1).toUpperCase()}</span><div><b>{comment.author}{comment.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><time>{new Date(comment.created_at).toLocaleString()}</time><p>{comment.body}</p><button className="script-comment-report" onClick={() => openReport({ commentId: comment.id, label: 'this comment' })}><Flag size={12} /> Report comment</button></div></article>)}
+                      {comments.map((comment) => <article className="script-comment" key={comment.id}><span className="script-detail-avatar">{comment.author.slice(0, 1).toUpperCase()}</span><div><b>{comment.author}{comment.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{comment.authorIsMod && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</b><time>{new Date(comment.created_at).toLocaleString()}</time><p>{comment.body}</p><button className="script-comment-report" onClick={() => openReport({ commentId: comment.id, label: 'this comment' })}><Flag size={12} /> Report comment</button></div></article>)}
                       {!comments.length && <p className="script-comment-empty">No comments yet. Be the first to share constructive feedback.</p>}
                     </div>
                   </section>

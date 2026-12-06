@@ -10,6 +10,7 @@ type Creator = {
   bio: string
   avatar_url: string | null
   verified: boolean
+  role: string
 }
 
 type ViewerSession = { id: string }
@@ -59,7 +60,7 @@ export function CreatorsPage() {
       setStatus('')
       setError(false)
       let query = client.from('profiles')
-        .select('id,username,bio,avatar_url,verified')
+        .select('id,username,bio,avatar_url,verified,role')
         .order('username')
         .limit(50)
       const searchTerm = search.trim().replace(/[\\%_]/g, '\\$&')
@@ -150,7 +151,7 @@ export function CreatorsPage() {
                 return <article className="creator-card" key={creator.id}>
                   <a className="creator-card-profile" href={`/profile?username=${encodeURIComponent(creator.username)}`}>
                     <span className="creator-avatar">{creator.avatar_url ? <img src={creator.avatar_url} alt="" /> : creator.username.slice(0, 1).toUpperCase()}</span>
-                    <span className="creator-card-copy"><b>{creator.username}{creator.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><span>{creator.bio || 'This creator has not added a bio yet.'}</span></span>
+                    <span className="creator-card-copy"><b>{creator.username}{creator.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{creator.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</b><span>{creator.bio || 'This creator has not added a bio yet.'}</span></span>
                   </a>
                   <div className="creator-card-actions">
                     {isSelf

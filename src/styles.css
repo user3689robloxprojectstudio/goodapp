@@ -792,6 +792,7 @@ a { color: inherit; text-decoration: none; }
 .role-chip { padding: 5px 8px; border: 1px solid #37343d; border-radius: 20px; color: #aaa5b1; font-size: 10px; text-transform: capitalize; }
 .role-chip.admin-role { border-color: #a68aff55; color: #cab7ff; }
 .verified-badge-icon { width: 17px; height: 17px; display: inline-block; vertical-align: -3px; margin-left: 3px; }
+.mod-badge-icon { width: 17px; height: 17px; display: inline-block; vertical-align: -3px; margin-left: 3px; }
 .admin-management-links { justify-content: flex-start; margin: 0 0 8px; }
 .admin-user-row { align-items: flex-start; }
 .moderation-form { display: grid; gap: 14px; max-width: 650px; }
