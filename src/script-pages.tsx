@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, Bookmark, Check, Code2, Copy, Eye, Flag,
-  FileCode2, Gamepad2, MessageCircle, Play, ShieldAlert, ThumbsDown, ThumbsUp, Upload, X,
+  FileCode2, Gamepad2, MessageCircle, Play, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, Upload, X,
 } from 'lucide-react'
 import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -339,6 +339,7 @@ export function ScriptDetailPage() {
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const [reportReason, setReportReason] = useState('')
   const [reporting, setReporting] = useState(false)
+  const [deletingCommentId, setDeletingCommentId] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -569,6 +570,22 @@ export function ScriptDetailPage() {
     setReportTarget(target)
   }
 
+  const deleteComment = async (comment: ScriptComment) => {
+    if (!isAdmin || !supabase || deletingCommentId) return
+    if (!window.confirm('Permanently delete this comment and any replies? This cannot be undone.')) return
+    setDeletingCommentId(comment.id)
+    const { error: deleteError } = await supabase.from('comments').delete().eq('id', comment.id)
+    setDeletingCommentId('')
+    if (deleteError) {
+      setError(true)
+      setStatus(`Could not delete comment: ${deleteError.message}`)
+      return
+    }
+    setComments((current) => current.filter((item) => item.id !== comment.id))
+    setError(false)
+    setStatus('Comment and any replies were deleted.')
+  }
+
   const submitReport = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!script || !reportTarget || !supabase || !session) return
@@ -656,7 +673,7 @@ export function ScriptDetailPage() {
                       <button className="page-primary-button" type="submit" disabled={busy || Boolean(postingRestriction)}><MessageCircle size={14} /> {busy ? 'Posting…' : 'Post comment'}</button>
                     </form>
                     <div className="script-comment-list">
-                      {comments.map((comment) => <article className="script-comment" key={comment.id}><span className="script-detail-avatar">{comment.author.slice(0, 1).toUpperCase()}</span><div><b>{comment.author}{comment.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{comment.authorIsMod && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</b><time>{new Date(comment.created_at).toLocaleString()}</time><p>{comment.body}</p><button className="script-comment-report" onClick={() => openReport({ commentId: comment.id, label: 'this comment' })}><Flag size={12} /> Report comment</button></div></article>)}
+                      {comments.map((comment) => <article className="script-comment" key={comment.id}><span className="script-detail-avatar">{comment.author.slice(0, 1).toUpperCase()}</span><div><b>{comment.author}{comment.authorVerified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{comment.authorIsMod && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</b><time>{new Date(comment.created_at).toLocaleString()}</time><p>{comment.body}</p><button className="script-comment-report" onClick={() => openReport({ commentId: comment.id, label: 'this comment' })}><Flag size={12} /> Report comment</button>{isAdmin && <button className="script-comment-report script-comment-delete" disabled={Boolean(deletingCommentId)} onClick={() => void deleteComment(comment)}><Trash2 size={12} /> {deletingCommentId === comment.id ? 'Deleting…' : 'Delete comment'}</button>}</div></article>)}
                       {!comments.length && <p className="script-comment-empty">No comments yet. Be the first to share constructive feedback.</p>}
                     </div>
                   </section>

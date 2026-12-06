@@ -110,16 +110,16 @@ export function BanPage() {
   const submitBan = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase || !selectedId) return
+    const user = users.find((item) => item.id === selectedId)
+    if (!window.confirm(`Permanently ban ${user?.username ?? 'this account'}? This will permanently delete their scripts, comments, likes, and dislikes. Unbanning will not restore them.`)) return
     setBusy(true); setStatus(''); setError(false)
-    const { error: banError } = await supabase.from('account_moderation').upsert({
-      user_id: selectedId,
-      is_banned: true,
-      ban_reason: reason.trim(),
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' })
+    const { error: banError } = await supabase.rpc('admin_ban_account', {
+      target_user_id: selectedId,
+      reason_text: reason.trim(),
+    })
     setBusy(false)
     if (banError) { setError(true); setStatus(`Could not ban account: ${banError.message}`); return }
-    setStatus('Account blocked from using the site. The user will be signed out on their next check.')
+    setStatus('Account banned. Their scripts, comments, likes, and dislikes were permanently deleted. Unbanning will not restore them.')
     setReason('')
     await refreshUsers()
   }
@@ -168,7 +168,7 @@ export function BanPage() {
         <AdminPageGate access={access} />
         {access.authorized && <>
           {status && <ModerationNotice error={error}>{status}</ModerationNotice>}
-          <section className="admin-section"><div className="admin-section-heading"><div><h2>Ban an account</h2><p>The app blocks banned sessions until an administrator lifts the ban.</p></div><LockKeyhole size={19} /></div>
+          <section className="admin-section"><div className="admin-section-heading"><div><h2>Ban an account</h2><p>Banning permanently deletes the account’s scripts, comments, likes, and dislikes. Unbanning will not restore them.</p></div><LockKeyhole size={19} /></div>
             <form className="moderation-form" onSubmit={submitBan}>
               <label>Creator<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)} required><option value="" disabled>Select a user</option>{users.filter((user) => user.role !== 'admin' && !user.is_banned).map((user) => <option key={user.id} value={user.id}>{user.username}</option>)}</select></label>
               <label>Reason<textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={5} maxLength={1000} required placeholder="Explain why this account is being banned." /></label>

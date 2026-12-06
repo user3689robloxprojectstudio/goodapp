@@ -22,6 +22,8 @@ If your project already had the earlier schema installed, run [`supabase/upgrade
 
 For an existing project, run [`supabase/upgrade-admin-moderation.sql`](./supabase/upgrade-admin-moderation.sql) in the SQL editor to install moderation fields, private positive messages, warning-removal requests, site lockdown controls, script visibility controls, and RLS protections. New projects get these from `supabase/schema.sql`.
 
+For an existing project, run [`supabase/upgrade-ban-content-removal.sql`](./supabase/upgrade-ban-content-removal.sql) in the SQL editor to make account bans permanently remove the banned user’s scripts, comments, and likes/dislikes. Saved favorites remain unless their saved script is deleted.
+
 For an existing project, run [`supabase/upgrade-script-discovery.sql`](./supabase/upgrade-script-discovery.sql) to add Roblox game metadata, key-system status, free/paid key labels, and secure script-view counting. Uploads default to “No key”; enable the key-system checkbox to choose free or paid. Admins can promote and demote other users in the dashboard and mark scripts as trending. The paid key label is informational and does not process payments.
 
 For an existing project, run [`supabase/upgrade-script-video.sql`](./supabase/upgrade-script-video.sql) to add optional video links to scripts. Uploads accept YouTube and Vimeo URLs and embed supported videos on the script detail page.
