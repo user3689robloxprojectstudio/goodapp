@@ -19,7 +19,6 @@ export default function LegalContent({ document }: { document: LegalDocument }) 
           <ul>
             <li>Share work you created or have permission to publish.</li>
             <li>Keep scripts and instructions intended for Roblox experiences you own or are authorized to develop.</li>
-            <li>Do not publish cheats, exploit or executor payloads, security bypasses, credential theft, malware, or instructions to disrupt other creators' experiences.</li>
             <li>Do not post personal information, harassment, threats, spam, scams, or infringing material.</li>
           </ul>
           <h3>Moderation</h3>
