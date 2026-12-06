@@ -98,36 +98,36 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
       setAuthMessage(`Could not log out: ${error.message}`)
       return
     }
-    window.location.assign('/index.html')
+    window.location.assign('/home')
   }
 
   return (
     <div className="standalone-page">
       <header className="standalone-header">
-        <a className="brand" href="/index.html">
+        <a className="brand" href="/home">
           <span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span>
           <span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span>
         </a>
         <nav className="standalone-nav" aria-label="Main navigation">
-          <a href="/index.html">Discover</a>
-          <a href="/creators.html" className={current === 'creators' ? 'current' : ''}>Creators</a>
-          <a href="/upload.html" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
-          {authReady && signedIn && <a href="/dashboard.html" className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>Dashboard</a>}
-          <a href="/rules.html" className={current === 'rules' ? 'current' : ''}>Rules</a>
-          {isAdmin && <><a href="/admin.html" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown.html" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
+          <a href="/home">Discover</a>
+          <a href="/creators" className={current === 'creators' ? 'current' : ''}>Creators</a>
+          <a href="/upload" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
+          {authReady && signedIn && <a href="/dashboard" className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>Dashboard</a>}
+          <a href="/rules" className={current === 'rules' ? 'current' : ''}>Rules</a>
+          {isAdmin && <><a href="/admin" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
         </nav>
         {current === 'login'
-          ? <a className="standalone-action" href="/index.html">Back to home <ArrowRight size={15} /></a>
+          ? <a className="standalone-action" href="/home">Back to home <ArrowRight size={15} /></a>
           : !authReady ? <span className="standalone-action-placeholder" aria-hidden="true" />
             : signedIn
               ? <button className="standalone-action" type="button" onClick={signOut}><LogOut size={15} /> Log out</button>
-              : <a className="standalone-action" href="/login.html"><LogIn size={15} /> Log in</a>}
+              : <a className="standalone-action" href="/login"><LogIn size={15} /> Log in</a>}
       </header>
       {authMessage && <div className="standalone-auth-status" role="alert">{authMessage}</div>}
       <main className="standalone-main">{children}</main>
       <footer className="standalone-footer">
         <span>© 2026 ScriptsForExe.net Built with love from HyperCheat ❤️</span>
-        <div><a href="/rules.html">Community rules</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
+        <div><a href="/rules">Community rules</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></div>
       </footer>
     </div>
   )
@@ -248,7 +248,7 @@ export function LoginPage() {
         password,
         options: {
           data: { username },
-          emailRedirectTo: new URL('/login.html', window.location.origin).toString(),
+          emailRedirectTo: new URL('/login', window.location.origin).toString(),
         },
       })
       : await supabase.auth.signInWithPassword({ email, password })
@@ -271,7 +271,7 @@ export function LoginPage() {
         {session ? (
           <div className="page-session">
             <Notice>You are signed in to your creator account.</Notice>
-            <a className="page-primary-link" href="/dashboard.html"><LayoutDashboard size={16} /> Go to your dashboard <ArrowRight size={16} /></a>
+            <a className="page-primary-link" href="/dashboard"><LayoutDashboard size={16} /> Go to your dashboard <ArrowRight size={16} /></a>
             <button className="page-secondary-button" onClick={async () => {
               const { error: signOutError } = await supabase!.auth.signOut()
               if (signOutError) { setError(true); setStatus(signOutError.message) }
@@ -289,8 +289,8 @@ export function LoginPage() {
           </form>
         )}
         {status && <Notice error={error}>{status}</Notice>}
-        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login.html' : '/login.html?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
-        <p className="auth-page-legal">By continuing, you agree to the <a href="/terms.html">Terms of Service</a> and <a href="/privacy.html">Privacy Policy</a>.</p>
+        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login' : '/login?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
+        <p className="auth-page-legal">By continuing, you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
       </section>
     </PageFrame>
   )
@@ -301,7 +301,7 @@ export function LegalPage({ document }: { document: LegalDocument }) {
   return (
     <PageFrame current={document === 'rules' ? 'rules' : ''}>
       <section className="legal-page-card">
-        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to ScriptsForExe.net</a>
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to ScriptsForExe.net</a>
         <div className="standalone-eyebrow"><FileText size={14} /> SCRIPTSFOREXE.NET POLICIES</div>
         <h1>{titles[document]}</h1>
         <LegalContent document={document} />
@@ -561,7 +561,7 @@ export function ProfilePage() {
   return (
     <PageFrame current="profile">
       <section className="profile-page">
-        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         {busy ? <div className="page-loading">Loading profile…</div> : profile ? (
           <>
             <header className="profile-hero-card">
@@ -582,7 +582,7 @@ export function ProfilePage() {
                     {isFollowingProfile ? <UserRoundCheck size={15} /> : <UserPlus size={15} />}
                     {followBusy ? 'Please wait…' : isFollowingProfile ? 'Following' : 'Follow'}
                   </button>
-                  : <a className="profile-follow-button" href="/login.html"><UserPlus size={15} /> Log in to follow</a>}
+                  : <a className="profile-follow-button" href="/login"><UserPlus size={15} /> Log in to follow</a>}
             </header>
             <div className="profile-stats">
               <div><strong>{scripts.length}</strong><span>Scripts uploaded</span></div>
@@ -620,13 +620,13 @@ export function ProfilePage() {
             </div>
             <div className="profile-script-list">
               {rows.map((script) => <article className="profile-script-row" key={script.id}>
-                <a className="profile-script-open" href={`/script.html?id=${encodeURIComponent(script.id)}`}><span className="profile-script-icon"><Code2 size={18} /></span><span className="profile-script-info"><b>{script.title}</b><small>{script.game_name} · {new Date(script.created_at).toLocaleDateString()} {script.visibility === 'private' ? '· Private' : ''}</small></span><span className="profile-script-views">{Number(script.views).toLocaleString()} views</span><ArrowRight size={16} /></a>
+                <a className="profile-script-open" href={`/script?id=${encodeURIComponent(script.id)}`}><span className="profile-script-icon"><Code2 size={18} /></span><span className="profile-script-info"><b>{script.title}</b><small>{script.game_name} · {new Date(script.created_at).toLocaleDateString()} {script.visibility === 'private' ? '· Private' : ''}</small></span><span className="profile-script-views">{Number(script.views).toLocaleString()} views</span><ArrowRight size={16} /></a>
                 {isOwner && activeTab === 'uploads' && <button className="page-danger-button" onClick={() => deleteOwnScript(script)}><Trash2 size={14} /> Delete</button>}
               </article>)}
               {!rows.length && <div className="profile-empty">No {activeTab === 'uploads' ? 'uploads' : activeTab === 'liked' ? 'liked public scripts' : 'favorites'} to show.</div>}
             </div>
           </>
-        )         : <div className="profile-empty-page"><UserRound size={26} /><h1>{error ? 'Database setup required' : 'Profile unavailable'}</h1><p>{status}</p>{!session && <a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a>}</div>}
+        )         : <div className="profile-empty-page"><UserRound size={26} /><h1>{error ? 'Database setup required' : 'Profile unavailable'}</h1><p>{status}</p>{!session && <a className="page-primary-link" href="/login">Log in <ArrowRight size={15} /></a>}</div>}
         {status && profile && <Notice error={error}>{status}</Notice>}
       </section>
     </PageFrame>
@@ -795,14 +795,14 @@ export function DashboardPage() {
       setStatus(`Your account was deleted, but this browser session could not be cleared: ${signOutError.message}`)
       return
     }
-    window.location.assign('/index.html')
+    window.location.assign('/home')
   }
 
   return (
     <PageFrame current="dashboard">
       <section className="dashboard-page">
         {loading ? <div className="page-loading">Loading your dashboard…</div>
-          : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in to continue</h2><p>Your dashboard and account settings are available after you log in.</p><a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a></div>
+          : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in to continue</h2><p>Your dashboard and account settings are available after you log in.</p><a className="page-primary-link" href="/login">Log in <ArrowRight size={15} /></a></div>
             : !profile ? <div className="admin-gate"><ShieldAlert size={26} /><h2>Dashboard unavailable</h2><p>{status || 'Your account profile could not be loaded.'}</p></div>
               : <>
                 <header className="dashboard-page-heading">
@@ -814,8 +814,8 @@ export function DashboardPage() {
                   <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
                     <span className="dashboard-sidebar-label">WORKSPACE</span>
                     <a href="#overview"><LayoutDashboard size={16} /> Overview</a>
-                    <a href="/upload.html"><Upload size={16} /> Upload</a>
-                    {isAdmin && <a href="/admin.html"><ShieldAlert size={16} /> Admin panel</a>}
+                    <a href="/upload"><Upload size={16} /> Upload</a>
+                    {isAdmin && <a href="/admin"><ShieldAlert size={16} /> Admin panel</a>}
                     <a href="#settings"><Settings size={16} /> Settings</a>
                   </aside>
                   <div className="dashboard-content">
@@ -824,11 +824,11 @@ export function DashboardPage() {
                         <span className="dashboard-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.username.slice(0, 1).toUpperCase()}</span>
                         <div><h2>Welcome back, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h2><p>{profile.bio || 'Add a short bio in Settings to introduce yourself.'}</p></div>
                       </div>
-                      <a className="page-secondary-link" href="/profile.html">View public profile <ArrowRight size={14} /></a>
+                      <a className="page-secondary-link" href="/profile">View public profile <ArrowRight size={14} /></a>
                     </section>
                     <section className="dashboard-quick-links" aria-label="Quick actions">
-                      <a href="/upload.html"><Upload size={18} /><span><b>Upload a script</b><small>Share something with the community.</small></span><ArrowRight size={15} /></a>
-                      {isAdmin && <a href="/admin.html"><ShieldAlert size={18} /><span><b>Admin panel</b><small>Manage scripts, users, and reports.</small></span><ArrowRight size={15} /></a>}
+                      <a href="/upload"><Upload size={18} /><span><b>Upload a script</b><small>Share something with the community.</small></span><ArrowRight size={15} /></a>
+                      {isAdmin && <a href="/admin"><ShieldAlert size={18} /><span><b>Admin panel</b><small>Manage scripts, users, and reports.</small></span><ArrowRight size={15} /></a>}
                       <a href="#settings"><Settings size={18} /><span><b>Account settings</b><small>Update your profile or delete your account.</small></span><ArrowRight size={15} /></a>
                     </section>
                     <section className="dashboard-settings" id="settings">
@@ -1011,12 +1011,12 @@ export function AdminPage() {
   return (
     <PageFrame current="admin">
       <section className="admin-page">
-        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         <div className="admin-page-heading"><div><span className="standalone-eyebrow"><LayoutDashboard size={14} /> ADMINISTRATION</span><h1>Admin dashboard</h1><p>Moderate the community and review platform activity.</p></div><span className="admin-secure"><LockKeyhole size={15} /> Protected</span></div>
         {!isSupabaseConfigured ? <Notice error>Supabase is not configured. Admin data and controls are unavailable.</Notice>
           : loading ? <div className="page-loading">Verifying administrator access…</div>
-            : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in required</h2><p>Log in with an administrator account to continue.</p><a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a></div>
-              : !authorized ? <div className="admin-gate"><ShieldAlert size={26} /><h2>Administrator access only</h2><p>This account does not have the administrator role.</p><a className="page-secondary-link" href="/index.html">Return home</a></div>
+            : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in required</h2><p>Log in with an administrator account to continue.</p><a className="page-primary-link" href="/login">Log in <ArrowRight size={15} /></a></div>
+              : !authorized ? <div className="admin-gate"><ShieldAlert size={26} /><h2>Administrator access only</h2><p>This account does not have the administrator role.</p><a className="page-secondary-link" href="/home">Return home</a></div>
                 : <>
                   {status && <Notice error={error}>{status}</Notice>}
                   <div className="admin-stat-grid">
@@ -1033,8 +1033,8 @@ export function AdminPage() {
                     {!scripts.length && <div className="admin-empty">No scripts have been published.</div>}
                   </section>
                   <section className="admin-section"><div className="admin-section-heading"><div><h2>Users</h2><p>Recent registered creator accounts. Manage administrator access, bans, warnings, posting locks, verification, and profile images.</p></div><UserRound size={19} /></div>
-                    <div className="admin-row-actions admin-management-links"><a className="page-secondary-link" href="/ban.html">Manage bans</a><a className="page-secondary-link" href="/warn.html">Send a warning</a><a className="page-secondary-link" href="/lockdown.html">Website lockdown</a></div>
-                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" disabled={user.id === session.id} onClick={() => setAdminRole(user)}>{user.role === 'admin' ? 'Remove admin' : 'Make admin'}</button><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn.html?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
+                    <div className="admin-row-actions admin-management-links"><a className="page-secondary-link" href="/ban">Manage bans</a><a className="page-secondary-link" href="/warn">Send a warning</a><a className="page-secondary-link" href="/lockdown">Website lockdown</a></div>
+                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" disabled={user.id === session.id} onClick={() => setAdminRole(user)}>{user.role === 'admin' ? 'Remove admin' : 'Make admin'}</button><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
                   </section>
                 </>}
         {status && !authorized && error && <Notice error>{status}</Notice>}

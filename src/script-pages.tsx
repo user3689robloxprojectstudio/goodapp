@@ -128,7 +128,7 @@ export function UploadPage() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!session) {
-      window.location.assign('/login.html')
+      window.location.assign('/login')
       return
     }
     if (!supabase) {
@@ -202,7 +202,7 @@ export function UploadPage() {
       }
       return
     }
-    window.location.assign(`/script.html?id=${encodeURIComponent(id)}`)
+    window.location.assign(`/script?id=${encodeURIComponent(id)}`)
   }
 
   const resolveGame = async () => {
@@ -256,7 +256,7 @@ export function UploadPage() {
   return (
     <PageFrame current="upload">
       <section className="upload-page">
-        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         <header className="upload-page-heading">
           <div className="upload-page-mark"><FileCode2 size={23} /></div>
           <div>
@@ -268,7 +268,7 @@ export function UploadPage() {
         {!isSupabaseConfigured ? <div className="page-notice page-notice-error">Connect Supabase to publish a resource.</div>
           : busy ? <div className="page-loading">Preparing the upload form…</div>
             : postingRestriction ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Posting is restricted</h2><p>{postingRestriction}</p></div>
-              : !session ? <div className="upload-login-card"><h2>Sign in to publish</h2><p>Your scripts will be linked to your creator profile.</p><a className="page-primary-link" href="/login.html">Log in or sign up <ArrowRight size={15} /></a></div>
+              : !session ? <div className="upload-login-card"><h2>Sign in to publish</h2><p>Your scripts will be linked to your creator profile.</p><a className="page-primary-link" href="/login">Log in or sign up <ArrowRight size={15} /></a></div>
               : <form className="upload-page-form" onSubmit={submit}>
                 <div className="upload-form-section">
                   <div className="upload-form-heading"><span>01</span><div><h2>Resource details</h2><p>Tell creators what you made and where it fits.</p></div></div>
@@ -314,11 +314,11 @@ export function UploadPage() {
                   </label>
                 </div>
                 <div className="upload-form-section">
-                  <div className="upload-form-heading"><span>02</span><div><h2>Luau source</h2><p>Share your code with the community.</p></div></div>
+                <div className="upload-form-heading"><span>02</span><div><h2>Luau source</h2><p>Share your code with the community.</p></div></div>
                   <label>Source code<textarea className="upload-luau-editor" name="source_code" required maxLength={50000} spellCheck={false} placeholder="-- Paste your original Luau code here" /></label>
                 </div>
                 {status && <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{status}</div>}
-                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules.html">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
+                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
               </form>}
       </section>
     </PageFrame>
@@ -483,7 +483,7 @@ export function ScriptDetailPage() {
 
   const vote = async (value: 1 | -1) => {
     if (!script || !supabase) return
-    if (!session) { window.location.assign('/login.html'); return }
+    if (!session) { window.location.assign('/login'); return }
     if (postingRestriction) return
     const previous = myVote
     const next = previous === value ? null : value
@@ -503,7 +503,7 @@ export function ScriptDetailPage() {
 
   const toggleSaved = async () => {
     if (!script || !supabase) return
-    if (!session) { window.location.assign('/login.html'); return }
+    if (!session) { window.location.assign('/login'); return }
     const result = isSaved
       ? await supabase.from('saved_scripts').delete().eq('script_id', script.id).eq('user_id', session.id)
       : await supabase.from('saved_scripts').insert({ script_id: script.id, user_id: session.id })
@@ -515,7 +515,7 @@ export function ScriptDetailPage() {
 
   const voteWorks = async (works: boolean) => {
     if (!script || !supabase) return
-    if (!session) { window.location.assign('/login.html'); return }
+    if (!session) { window.location.assign('/login'); return }
     const previous = myFeedback
     const next = previous === works ? null : works
     const result = next === null
@@ -535,7 +535,7 @@ export function ScriptDetailPage() {
   const postComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!script || !supabase) return
-    if (!session) { window.location.assign('/login.html'); return }
+    if (!session) { window.location.assign('/login'); return }
     const formElement = event.currentTarget
     const form = new FormData(formElement)
     const body = String(form.get('body') ?? '').trim()
@@ -559,7 +559,7 @@ export function ScriptDetailPage() {
 
   const openReport = (target: ReportTarget) => {
     if (!session) {
-      window.location.assign('/login.html')
+      window.location.assign('/login')
       return
     }
     setStatus('')
@@ -615,16 +615,16 @@ export function ScriptDetailPage() {
   return (
     <PageFrame current="script">
       <section className="script-detail-page">
-        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         {loading ? <div className="page-loading">Loading script…</div>
-          : !script ? <div className="upload-login-card"><Code2 size={25} /><h1>Resource unavailable</h1><p>{status || 'This script could not be loaded.'}</p><a className="page-primary-link" href="/index.html">Browse resources <ArrowRight size={15} /></a></div>
+          : !script ? <div className="upload-login-card"><Code2 size={25} /><h1>Resource unavailable</h1><p>{status || 'This script could not be loaded.'}</p><a className="page-primary-link" href="/home">Browse resources <ArrowRight size={15} /></a></div>
             : <>
               <header className="script-detail-heading">
                 <div className="script-detail-kicker"><span>{script.category?.name ?? 'Roblox Lua'}</span><span>·</span><span>Luau</span>{script.visibility === 'private' && <span className="script-private-tag">Private</span>}</div>
                 <h1>{script.title}</h1>
                 <p>{script.description}</p>
                 <div className="script-detail-byline">
-                  <a className="script-detail-author" href={`/profile.html?username=${encodeURIComponent(script.author?.username ?? '')}`}>
+                  <a className="script-detail-author" href={`/profile?username=${encodeURIComponent(script.author?.username ?? '')}`}>
                     <span className="script-detail-avatar">{script.author?.avatar_url ? <img src={script.author.avatar_url} alt="" /> : (script.author?.username ?? 'C').slice(0, 1).toUpperCase()}</span>
                     <span><b>{script.author?.username ?? 'Creator'}{script.author?.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Creator</small></span>
                   </a>
@@ -671,7 +671,7 @@ export function ScriptDetailPage() {
                     <div className="script-working-poll"><b>Does it work for you?</b><p>Share your result to help other creators.</p><div><button className={myFeedback === true ? 'is-selected' : ''} onClick={() => voteWorks(true)}><Check size={14} /> Works <span>{counts.works}</span></button><button className={myFeedback === false ? 'is-selected' : ''} onClick={() => voteWorks(false)}><X size={14} /> Not yet <span>{counts.notWorking}</span></button></div></div>
                     {status && <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{status}</div>}
                   </section>
-                  <section className="script-detail-note"><Code2 size={17} /><b>Review before use</b><p>User-submitted scripts may not be safe or suitable for your project. Review code before running it.</p><a href="/rules.html">Read community rules <ArrowRight size={14} /></a></section>
+                  <section className="script-detail-note"><Code2 size={17} /><b>Review before use</b><p>User-submitted scripts may not be safe or suitable for your project. Review code before running it.</p><a href="/rules">Read community rules <ArrowRight size={14} /></a></section>
                 </aside>
               </div>
               {reportTarget && <div className="modal-backdrop" onMouseDown={(event) => {

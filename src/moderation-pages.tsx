@@ -57,8 +57,8 @@ function useAdminPageAccess(): AdminAccess {
 function AdminPageGate({ access }: { access: AdminAccess }) {
   if (access.loading) return <div className="page-loading">Verifying administrator access…</div>
   if (access.status) return <div className="page-notice page-notice-error"><ShieldAlert size={17} />{access.status}</div>
-  if (!access.session) return <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in required</h2><p>Log in with an administrator account to continue.</p><a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a></div>
-  if (!access.authorized) return <div className="admin-gate"><ShieldAlert size={26} /><h2>Administrator access only</h2><p>This account does not have the administrator role.</p><a className="page-secondary-link" href="/index.html">Return home</a></div>
+  if (!access.session) return <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in required</h2><p>Log in with an administrator account to continue.</p><a className="page-primary-link" href="/login">Log in <ArrowRight size={15} /></a></div>
+  if (!access.authorized) return <div className="admin-gate"><ShieldAlert size={26} /><h2>Administrator access only</h2><p>This account does not have the administrator role.</p><a className="page-secondary-link" href="/home">Return home</a></div>
   return null
 }
 
@@ -163,7 +163,7 @@ export function BanPage() {
   return (
     <PageFrame current="admin">
       <section className="admin-page">
-        <a className="back-link" href="/admin.html"><ArrowLeft size={15} /> Admin dashboard</a>
+        <a className="back-link" href="/admin"><ArrowLeft size={15} /> Admin dashboard</a>
         <div className="admin-page-heading"><div><span className="standalone-eyebrow"><ShieldAlert size={14} /> ACCOUNT MODERATION</span><h1>Ban & posting access</h1><p>Bans block site access and sign out active sessions. Posting locks allow sign-in but prevent uploads and comments.</p></div><span className="admin-secure"><LockKeyhole size={15} /> Protected</span></div>
         <AdminPageGate access={access} />
         {access.authorized && <>
@@ -296,7 +296,7 @@ export function WarnPage() {
   return (
     <PageFrame current="admin">
       <section className="admin-page">
-        <a className="back-link" href="/admin.html"><ArrowLeft size={15} /> Admin dashboard</a>
+        <a className="back-link" href="/admin"><ArrowLeft size={15} /> Admin dashboard</a>
         <div className="admin-page-heading"><div><span className="standalone-eyebrow"><ShieldAlert size={14} /> COMMUNITY MODERATION</span><h1>Warn a creator</h1><p>Warnings are retained for admins and shown to the affected creator.</p></div><span className="admin-secure"><LockKeyhole size={15} /> Protected</span></div>
         <AdminPageGate access={access} />
         {access.authorized && <>
@@ -412,7 +412,7 @@ export function LockdownPage() {
   return (
     <PageFrame current="lockdown">
       <section className="admin-page">
-        <a className="back-link" href="/admin.html"><ArrowLeft size={15} /> Admin dashboard</a>
+        <a className="back-link" href="/admin"><ArrowLeft size={15} /> Admin dashboard</a>
         <div className="admin-page-heading"><div><span className="standalone-eyebrow"><LockKeyhole size={14} /> SITE CONTROLS</span><h1>Website lockdown</h1><p>Temporarily restrict the site to administrators and show visitors a custom message.</p></div><span className="admin-secure"><LockKeyhole size={15} /> Protected</span></div>
         <AdminPageGate access={access} />
         {access.authorized && <>

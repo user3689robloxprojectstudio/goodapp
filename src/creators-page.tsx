@@ -105,7 +105,7 @@ export function CreatorsPage() {
   const toggleFollow = async (creator: Creator) => {
     const client = supabase
     if (!session) {
-      window.location.assign('/login.html')
+      window.location.assign('/login')
       return
     }
     if (!client || busyCreatorId) return
@@ -130,10 +130,10 @@ export function CreatorsPage() {
   return (
     <PageFrame current="creators">
       <section className="creators-page">
-        <a className="back-link" href="/index.html"><ArrowLeft size={15} /> Back to library</a>
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         <div className="admin-page-heading">
           <div><span className="standalone-eyebrow"><UserRound size={14} /> COMMUNITY</span><h1>Find creators</h1><p>Search creator profiles and follow the people whose work you enjoy.</p></div>
-          <a className="page-secondary-link" href="/profile.html">Your profile <ArrowRight size={14} /></a>
+          <a className="page-secondary-link" href="/profile">Your profile <ArrowRight size={14} /></a>
         </div>
         <form className="creator-search" onSubmit={submitSearch}>
           <Search size={18} />
@@ -148,7 +148,7 @@ export function CreatorsPage() {
                 const isSelf = creator.id === session?.id
                 const isFollowing = followingIds.includes(creator.id)
                 return <article className="creator-card" key={creator.id}>
-                  <a className="creator-card-profile" href={`/profile.html?username=${encodeURIComponent(creator.username)}`}>
+                  <a className="creator-card-profile" href={`/profile?username=${encodeURIComponent(creator.username)}`}>
                     <span className="creator-avatar">{creator.avatar_url ? <img src={creator.avatar_url} alt="" /> : creator.username.slice(0, 1).toUpperCase()}</span>
                     <span className="creator-card-copy"><b>{creator.username}{creator.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><span>{creator.bio || 'This creator has not added a bio yet.'}</span></span>
                   </a>
@@ -159,7 +159,7 @@ export function CreatorsPage() {
                         {isFollowing ? <UserRoundCheck size={15} /> : <UserPlus size={15} />}
                         {busyCreatorId === creator.id ? 'Please wait…' : isFollowing ? 'Following' : session ? 'Follow' : 'Log in to follow'}
                       </button>}
-                    <a href={`/profile.html?username=${encodeURIComponent(creator.username)}`} aria-label={`View ${creator.username}'s profile`}>View profile <ArrowRight size={13} /></a>
+                    <a href={`/profile?username=${encodeURIComponent(creator.username)}`} aria-label={`View ${creator.username}'s profile`}>View profile <ArrowRight size={13} /></a>
                   </div>
                 </article>
               })}

@@ -5,7 +5,7 @@ import {
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
-import { AdminPage, DashboardPage, LegalPage, LoginPage, ProfilePage, useIsAdmin } from './pages'
+import { AdminPage, DashboardPage, LegalPage, LoginPage, PageFrame, ProfilePage, useIsAdmin } from './pages'
 import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -162,18 +162,18 @@ function HomePage({ explore = false }: { explore?: boolean }) {
     setToastError(isError)
     setToast(message)
   }
-  const openScript = (script: Script) => window.location.assign(`/script.html?id=${encodeURIComponent(script.id)}`)
+  const openScript = (script: Script) => window.location.assign(`/script?id=${encodeURIComponent(script.id)}`)
   const searchScripts = () => {
     const search = query.trim()
     if (explore) {
       document.getElementById('scripts')?.scrollIntoView({ behavior: 'smooth' })
       return
     }
-    window.location.assign(`/explore.html${search ? `?search=${encodeURIComponent(search)}` : ''}`)
+    window.location.assign(`/explore${search ? `?search=${encodeURIComponent(search)}` : ''}`)
   }
   const goToScripts = () => {
     if (!explore) {
-      window.location.assign('/explore.html')
+      window.location.assign('/explore')
       return
     }
     document.getElementById('scripts')?.scrollIntoView({ behavior: 'smooth' })
@@ -221,7 +221,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
         password,
         options: {
           data: { username },
-          emailRedirectTo: new URL('/login.html', window.location.origin).toString(),
+          emailRedirectTo: new URL('/login', window.location.origin).toString(),
         },
       })
       : await supabase.auth.signInWithPassword({ email, password })
@@ -261,22 +261,22 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               setActiveTab(item)
               if (item === 'Browse') goToScripts()
               else if (item === 'Collections' && !session) setModal('login')
-              else if (item === 'Collections') window.location.assign('/profile.html?tab=saved')
-              else if (item === 'Creators') window.location.assign('/creators.html')
+              else if (item === 'Collections') window.location.assign('/profile?tab=saved')
+              else if (item === 'Creators') window.location.assign('/creators')
               setMobileMenu(false)
             }}>{item}</button>
           )}
-          <a className="nav-link page-nav-link" href="/rules.html">Rules</a>
-          {session && <a className="nav-link page-nav-link" href="/profile.html">Profile</a>}
-          {isAdmin && <a className="nav-link page-nav-link" href="/admin.html">Admin</a>}
+          <a className="nav-link page-nav-link" href="/rules">Rules</a>
+          {session && <a className="nav-link page-nav-link" href="/profile">Profile</a>}
+          {isAdmin && <a className="nav-link page-nav-link" href="/admin">Admin</a>}
         </nav>
         <div className="top-actions">
           <a className="discord-link" href="https://discord.com" target="_blank" rel="noreferrer"><img className="discord-icon" src="/assets/discord-mark.svg" alt="" /> Discord <ArrowUpRight size={12} /></a>
           <span className="top-divider" />
           {session
-            ? <div className="user-menu"><a className="user-pill" href="/dashboard.html" aria-label="Open dashboard"><span className="user-avatar">U</span><ChevronDown size={14} /></a><button className="signout-button" onClick={signOut}>Sign out</button></div>
-            : <a className="login-button" href="/login.html"><LogIn size={15} /> Log in</a>}
-          <a className="signup-button" href={session ? '/upload.html' : '/login.html?mode=signup'}>{session ? <Upload size={16} /> : <Plus size={16} />} {session ? 'Upload script' : 'Sign up'}</a>
+            ? <div className="user-menu"><a className="user-pill" href="/dashboard" aria-label="Open dashboard"><span className="user-avatar">U</span><ChevronDown size={14} /></a><button className="signout-button" onClick={signOut}>Sign out</button></div>
+            : <a className="login-button" href="/login"><LogIn size={15} /> Log in</a>}
+          <a className="signup-button" href={session ? '/upload' : '/login?mode=signup'}>{session ? <Upload size={16} /> : <Plus size={16} />} {session ? 'Upload script' : 'Sign up'}</a>
         </div>
         <button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X size={21} /> : <Menu size={21} />}</button>
       </header>
@@ -300,7 +300,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               <div className="home-upload-cta">
                 <h2>Ready to share something?</h2>
                 <p>Publish your script and add to the library.</p>
-                <a className="home-upload-button" href={session ? '/upload.html' : '/login.html?mode=signup'}><Upload size={15} /> Upload a script <ArrowRight size={14} /></a>
+                <a className="home-upload-button" href={session ? '/upload' : '/login?mode=signup'}><Upload size={15} /> Upload a script <ArrowRight size={14} /></a>
               </div>
             </div>
           </div>
@@ -324,7 +324,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           <section className="content" id="scripts">
             <div className="content-heading">
               <div><div className="section-kicker"><span /> {explore ? 'THE FULL LIBRARY' : 'THE SCRIPT LIBRARY'}</div><h2>{explore ? <>Explore <span>scripts.</span></> : <>Find your next <span>favorite.</span></>}</h2><p>{explore ? 'Search the community library, ranked by admin picks and views.' : 'Community-made Roblox Lua scripts. Clear, readable, and ready to explore.'}</p></div>
-              <button className="upload-outline" onClick={() => session ? window.location.assign('/upload.html') : setModal('login')}><Upload size={15} /> Share a script</button>
+              <button className="upload-outline" onClick={() => session ? window.location.assign('/upload') : setModal('login')}><Upload size={15} /> Share a script</button>
             </div>
             <div className="library-toolbar">
               <div className="results-count"><span className={isSupabaseConfigured ? 'results-live' : 'results-offline'} /> <b>{filtered.length}</b> public scripts <span className="toolbar-divider">·</span> {isSupabaseConfigured ? 'trending and most viewed' : 'database not connected'}</div>
@@ -334,8 +334,8 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               : filtered.length
               ? <div className="script-grid">{filtered.map((script, index) => <Card script={script} index={index} key={script.id} />)}</div>
               : <div className="empty-state"><div>{loadError ? <CircleAlert size={24} /> : isSupabaseConfigured ? <Search size={24} /> : <Code2 size={24} />}</div><h3>{loadError ? 'Scripts could not be loaded' : isSupabaseConfigured ? 'No scripts found' : 'Connect your database'}</h3><p>{loadError || (isSupabaseConfigured ? 'Try another search.' : 'Add Supabase credentials to load real public scripts.')}</p>{isSupabaseConfigured && !loadError && <button onClick={() => setQuery('')}>Clear search</button>}</div>}
-            <div className="catalog-foot"><span>{isSupabaseConfigured ? explore ? <>Showing <b>{filtered.length}</b> of {scripts.length} public scripts</> : <>Showing the top <b>{filtered.length}</b> scripts</> : 'Public scripts load from your Supabase project'}</span>{explore ? <a className="page-secondary-link" href="/index.html">Back home</a> : <a className="page-secondary-link" href="/explore.html">Explore all scripts <ArrowRight size={14} /></a>}</div>
-            {explore && <section className="community-banner"><div className="banner-art"><div className="banner-spark spark-a">✳</div><div className="banner-spark spark-b">✦</div><div className="banner-code"><Code2 size={25} /></div><div className="banner-orbit" /></div><div className="banner-copy"><span>MADE BETTER TOGETHER</span><h3>Got something good<br />to share?</h3><p>Help another creator build something great.</p><button onClick={() => session ? window.location.assign('/upload.html') : setModal('signup')}>Share your first script <ArrowRight size={15} /></button></div><div className="banner-stat"><strong><Code2 size={19} /></strong><small>Roblox Lua</small><span className="stat-divider" /><strong><ShieldCheck size={18} /></strong><small>Creator community</small></div></section>}
+            <div className="catalog-foot"><span>{isSupabaseConfigured ? explore ? <>Showing <b>{filtered.length}</b> of {scripts.length} public scripts</> : <>Showing the top <b>{filtered.length}</b> scripts</> : 'Public scripts load from your Supabase project'}</span>{explore ? <a className="page-secondary-link" href="/home">Back home</a> : <a className="page-secondary-link" href="/explore">Explore all scripts <ArrowRight size={14} /></a>}</div>
+            {explore && <section className="community-banner"><div className="banner-art"><div className="banner-spark spark-a">✳</div><div className="banner-spark spark-b">✦</div><div className="banner-code"><Code2 size={25} /></div><div className="banner-orbit" /></div><div className="banner-copy"><span>MADE BETTER TOGETHER</span><h3>Got something good<br />to share?</h3><p>Help another creator build something great.</p><button onClick={() => session ? window.location.assign('/upload') : setModal('signup')}>Share your first script <ArrowRight size={15} /></button></div><div className="banner-stat"><strong><Code2 size={19} /></strong><small>Roblox Lua</small><span className="stat-divider" /><strong><ShieldCheck size={18} /></strong><small>Creator community</small></div></section>}
           </section>
         </div>
       </main>
@@ -345,14 +345,13 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           <a className="brand footer-brand" href="#"><span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span><span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span></a>
           <p>The home of Roblox scripts.<br />Made for the people who make things.</p>
           <div className="footer-social">
-            <a href="https://discord.com" target="_blank" rel="noreferrer"><img className="discord-icon" src="/assets/discord-mark.svg" alt="" /> Discord <ArrowUpRight size={12} /></a>
-            <a href="https://github.com" target="_blank" rel="noreferrer"><Code2 size={15} /> GitHub <ArrowUpRight size={12} /></a>
+            <a href="https://discord.gg/pFDgWDjeq6" target="_blank" rel="noreferrer"><img className="discord-icon" src="/assets/discord-mark.svg" alt="" /> Discord <ArrowUpRight size={12} /></a>
           </div>
         </div>
         <div className="footer-links">
-          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/creators.html">Creators</a></div>
-          <div><b>COMMUNITY</b><a href="/index.html">About us</a><a href="/rules.html">Community rules</a></div>
-          <div><b>LEGAL</b><a href="/terms.html">Terms of service</a><a href="/privacy.html">Privacy policy</a><a href="/rules.html">Responsible use</a></div>
+          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/creators">Creators</a></div>
+          <div><b>COMMUNITY</b><a href="/home">About us</a><a href="/rules">Community rules</a></div>
+          <div><b>LEGAL</b><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><a href="/rules">Responsible use</a></div>
         </div>
         <div className="footer-bottom"><span>© 2026 ScriptsForExe.net. Built with love from HyperCheat ❤️.</span><span>Not affiliated with Roblox Corporation.</span></div>
       </footer>
@@ -385,20 +384,77 @@ function HomePage({ explore = false }: { explore?: boolean }) {
 }
 
 function App() {
-  const page = window.location.pathname.split('/').pop()?.toLowerCase()
-  if (page === 'explore.html') return <HomePage explore />
-  if (page === 'creators.html') return <CreatorsPage />
-  if (page === 'dashboard.html') return <DashboardPage />
-  if (page === 'login.html') return <LoginPage />
-  if (page === 'profile.html') return <ProfilePage />
-  if (page === 'admin.html') return <AdminPage />
-  if (page === 'ban.html') return <BanPage />
-  if (page === 'warn.html') return <WarnPage />
-  if (page === 'lockdown.html') return <LockdownPage />
-  if (page === 'rules.html') return <LegalPage document="rules" />
-  if (page === 'terms.html') return <LegalPage document="terms" />
-  if (page === 'privacy.html') return <LegalPage document="privacy" />
-  return <HomePage />
+  const page = window.location.pathname.replace(/\/+$/, '').split('/').pop()?.toLowerCase()
+  if (page === 'explore') return <HomePage explore />
+  if (page === 'creators') return <CreatorsPage />
+  if (page === 'dashboard') return <DashboardPage />
+  if (page === 'login') return <LoginPage />
+  if (page === 'profile') return <ProfilePage />
+  if (page === 'admin') return <AdminPage />
+  if (page === 'ban') return <BanPage />
+  if (page === 'warn') return <WarnPage />
+  if (page === 'lockdown') return <LockdownPage />
+  if (page === 'rules') return <LegalPage document="rules" />
+  if (page === 'terms') return <LegalPage document="terms" />
+  if (page === 'privacy') return <LegalPage document="privacy" />
+  if (window.location.pathname === '/' || page === 'home' || page === 'index') return <HomePage />
+  return <NotFoundPage />
+}
+
+function NotFoundPage() {
+  const requestedPath = window.location.pathname
+
+  useEffect(() => {
+    document.title = '404 — Page not found | ScriptsForExe.net'
+  }, [])
+
+  return (
+    <PageFrame current="">
+      <section className="not-found-page" aria-labelledby="not-found-title">
+        <div className="not-found-hero">
+          <div className="not-found-copy">
+            <p className="standalone-eyebrow"><span className="not-found-pulse" /> ERROR 404 <span className="not-found-eyebrow-divider">/</span> PAGE NOT FOUND</p>
+            <h1 id="not-found-title">Oops, my <span>code broke!</span></h1>
+            <p className="not-found-description">We followed the link, checked the stack, and still couldn’t find this page. It may have moved, or there might be a tiny typo in the URL.</p>
+            <div className="not-found-actions">
+              <a className="page-primary-link" href="/home">Back to home <ArrowRight size={16} /></a>
+              <a className="page-secondary-link" href="/explore">Explore scripts <ArrowUpRight size={15} /></a>
+            </div>
+          </div>
+
+          <div className="not-found-terminal" aria-label="404 route diagnostic">
+            <div className="not-found-terminal-top">
+              <span className="not-found-terminal-dots"><i /><i /><i /></span>
+              <span><Code2 size={13} /> route-check.ts</span>
+              <span className="not-found-error-tag">NOT FOUND</span>
+            </div>
+            <div className="not-found-terminal-body">
+              <div className="not-found-error-mark"><Code2 size={25} /></div>
+              <p className="not-found-trace-label">REQUESTED PATH</p>
+              <code className="not-found-path">{requestedPath}</code>
+              <div className="not-found-code">
+                <span>01</span><code>const page = await findRoute();</code>
+                <span>02</span><code className="not-found-code-error">throw new Error('Page not found');</code>
+                <span>03</span><code className="not-found-code-muted">// don’t worry, it happens</code>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="not-found-help">
+          <div className="not-found-help-heading">
+            <span className="section-kicker"><span /> QUICK DEBUG</span>
+            <h2>Let’s get you <span>back on track.</span></h2>
+          </div>
+          <div className="not-found-tips">
+            <article><span className="not-found-tip-number">01</span><div><h3>Check the URL</h3><p>Look for a typo or an outdated bookmark.</p></div></article>
+            <article><span className="not-found-tip-number">02</span><div><h3>Browse the library</h3><p>Find something useful in the community scripts.</p></div></article>
+            <article><span className="not-found-tip-number">03</span><div><h3>Start fresh</h3><p>Head back to the homepage and try another route.</p></div></article>
+          </div>
+        </div>
+      </section>
+    </PageFrame>
+  )
 }
 
 export default App
