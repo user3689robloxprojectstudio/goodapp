@@ -14,12 +14,11 @@ export default function LegalContent({ document }: { document: LegalDocument }) 
       <p className="legal-updated">{heading.updated}</p>
       {document === 'rules' && (
         <>
-          <p>ScriptsForExe.net is a community for sharing original, readable Luau resources. By using the service, you agree to follow these rules.</p>
+          <p>ScriptsForExe.net is a community for sharing original Luau resources. By using the service, you agree to follow these rules.</p>
           <h3>Share responsibly</h3>
           <ul>
             <li>Share work you created or have permission to publish.</li>
             <li>Keep scripts and instructions intended for Roblox experiences you own or are authorized to develop.</li>
-            <li>Do not publish obfuscated, packed, encoded, or intentionally unreadable code. Scripts must be inspectable and understandable by the community.</li>
             <li>Do not publish cheats, exploit or executor payloads, security bypasses, credential theft, malware, or instructions to disrupt other creators' experiences.</li>
             <li>Do not post personal information, harassment, threats, spam, scams, or infringing material.</li>
           </ul>
@@ -52,7 +51,7 @@ export default function LegalContent({ document }: { document: LegalDocument }) 
           <h3>How information is used</h3>
           <p>Information is used to provide accounts and community features, display public content, protect the Service, respond to support requests, and review reports. Private scripts and account-only collections are subject to the access controls described in the Service.</p>
           <h3>Service providers and retention</h3>
-          <p>The Service uses Supabase for authentication and database hosting when configured by the operator. The site also requests fonts from Google Fonts; your browser connects directly to Google to retrieve those font files and sends standard connection metadata. These providers process requests under their own privacy practices. Content is retained while needed to provide the Service, meet legal obligations, and resolve disputes; you may request account or content deletion by contacting us.</p>
+          <p>The Service uses Supabase for authentication and database hosting when configured by the operator. The site also requests fonts from Google Fonts; your browser connects directly to Google to retrieve those font files and sends standard connection metadata. These providers process requests under their own privacy practices. Content is retained while needed to provide the Service, meet legal obligations, and resolve disputes; you can permanently delete your account and associated content from Dashboard settings.</p>
           <h3>Security and your choices</h3>
           <p>We use access controls, including database row-level security, but no online service can guarantee absolute security. You can choose what public profile information and content to submit. Do not include sensitive personal information in public posts or scripts.</p>
           <h3>Children and contact</h3>

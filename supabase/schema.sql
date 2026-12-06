@@ -6,6 +6,7 @@ create table if not exists public.profiles (
   bio text not null default '' check (char_length(bio) <= 280),
   avatar_url text,
   banner_url text,
+  social_links jsonb not null default '{}'::jsonb check (jsonb_typeof(social_links) = 'object'),
   role text not null default 'user' check (role in ('user', 'admin')),
   verified boolean not null default false,
   created_at timestamptz not null default now()
@@ -13,6 +14,21 @@ create table if not exists public.profiles (
 
 alter table public.profiles add column if not exists banner_url text;
 alter table public.profiles add column if not exists verified boolean not null default false;
+alter table public.profiles add column if not exists social_links jsonb not null default '{}'::jsonb;
+alter table public.profiles drop constraint if exists profiles_social_links_object_check;
+alter table public.profiles add constraint profiles_social_links_object_check check (jsonb_typeof(social_links) = 'object');
+
+create unique index if not exists profiles_username_ci_unique_idx on public.profiles (lower(username));
+
+create table if not exists public.creator_follows (
+  follower_id uuid not null references public.profiles(id) on delete cascade,
+  followed_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, followed_id),
+  check (follower_id <> followed_id)
+);
+
+create index if not exists creator_follows_by_followed_idx on public.creator_follows (followed_id, created_at desc);
 
 create table if not exists public.categories (
   id uuid primary key default gen_random_uuid(),
@@ -29,6 +45,11 @@ create table if not exists public.scripts (
   description text not null check (char_length(description) between 20 and 2000),
   game_name text not null check (char_length(game_name) between 2 and 100),
   game_id text,
+  game_url text,
+  game_icon_url text,
+  video_url text,
+  has_key_system boolean not null default false,
+  key_type text not null default 'free' check (key_type in ('free', 'paid')),
   source_code text not null check (char_length(source_code) between 1 and 50000),
   thumbnail_url text,
   visibility text not null default 'public' check (visibility in ('public', 'private')),
@@ -137,10 +158,14 @@ create table if not exists public.site_settings (
   id integer primary key check (id = 1),
   is_locked boolean not null default false,
   lockdown_message text not null default 'The site is temporarily unavailable while we perform maintenance.',
+  announcement_enabled boolean not null default false,
+  announcement_message text not null default '',
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz not null default now()
 );
 insert into public.site_settings (id) values (1) on conflict (id) do nothing;
+alter table public.site_settings add column if not exists announcement_enabled boolean not null default false;
+alter table public.site_settings add column if not exists announcement_message text not null default '';
 
 create table if not exists public.account_moderation (
   user_id uuid primary key references public.profiles(id) on delete cascade,
@@ -352,6 +377,31 @@ begin
 end;
 $$;
 
+create or replace function public.admin_set_global_announcement(announcement_active boolean, announcement_content text)
+returns void language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required.';
+  end if;
+  if announcement_content is null
+    or char_length(btrim(announcement_content)) > 280
+    or (announcement_active and char_length(btrim(announcement_content)) < 5) then
+    raise exception 'An enabled announcement must be between 5 and 280 characters.';
+  end if;
+  update public.site_settings
+  set announcement_enabled = announcement_active,
+      announcement_message = btrim(announcement_content),
+      updated_by = auth.uid(),
+      updated_at = now()
+  where id = 1;
+  if not found then
+    raise exception 'Site settings are unavailable.';
+  end if;
+end;
+$$;
+
 create or replace function public.acknowledge_user_warning(target_warning_id uuid)
 returns void language plpgsql security definer
 set search_path = public
@@ -378,6 +428,8 @@ revoke all on function public.admin_delete_warning(uuid) from public;
 grant execute on function public.admin_delete_warning(uuid) to authenticated;
 revoke all on function public.admin_set_site_lockdown(boolean, text) from public;
 grant execute on function public.admin_set_site_lockdown(boolean, text) to authenticated;
+revoke all on function public.admin_set_global_announcement(boolean, text) from public;
+grant execute on function public.admin_set_global_announcement(boolean, text) to authenticated;
 revoke all on function public.admin_issue_warning(uuid, text, text) from public;
 grant execute on function public.admin_issue_warning(uuid, text, text) to authenticated;
 
@@ -451,9 +503,12 @@ begin
     else
       new.author_id := old.author_id;
       new.featured := old.featured;
-      new.views := old.views;
       new.created_at := old.created_at;
       new.moderation_status := old.moderation_status;
+      if coalesce(current_setting('app.increment_script_view', true), 'false') <> 'true'
+        or new.views <> old.views + 1 then
+        new.views := old.views;
+      end if;
     end if;
   end if;
   return new;
@@ -465,7 +520,33 @@ create trigger protect_script_metrics_before_write
   before insert or update on public.scripts
   for each row execute procedure public.protect_script_metrics();
 
+create or replace function public.register_script_view(target_script_id uuid)
+returns bigint language plpgsql security definer
+set search_path = public
+as $$
+declare
+  updated_views bigint;
+begin
+  if public.site_is_locked() and not public.is_admin() then
+    return null;
+  end if;
+  perform set_config('app.increment_script_view', 'true', true);
+  update public.scripts
+    set views = views + 1
+    where id = target_script_id
+      and visibility = 'public'
+      and moderation_status = 'active'
+    returning views into updated_views;
+  perform set_config('app.increment_script_view', 'false', true);
+  return updated_views;
+end;
+$$;
+
+revoke all on function public.register_script_view(uuid) from public;
+grant execute on function public.register_script_view(uuid) to anon, authenticated;
+
 alter table public.profiles enable row level security;
+alter table public.creator_follows enable row level security;
 alter table public.categories enable row level security;
 alter table public.scripts enable row level security;
 alter table public.script_likes enable row level security;
@@ -488,6 +569,16 @@ drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id and public.can_use_account()) with check (auth.uid() = id and public.can_use_account());
 drop policy if exists "Admins manage profiles" on public.profiles;
 create policy "Admins manage profiles" on public.profiles for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "Creator follows are visible" on public.creator_follows;
+create policy "Creator follows are visible" on public.creator_follows for select
+  using (not public.site_is_locked() or follower_id = auth.uid() or followed_id = auth.uid() or public.is_admin());
+drop policy if exists "Users follow creators" on public.creator_follows;
+create policy "Users follow creators" on public.creator_follows for insert
+  with check (follower_id = auth.uid() and followed_id <> auth.uid() and public.can_use_account() and not public.site_is_locked());
+drop policy if exists "Users unfollow creators" on public.creator_follows;
+create policy "Users unfollow creators" on public.creator_follows for delete
+  using ((follower_id = auth.uid() and public.can_use_account()) or public.is_admin());
 
 drop policy if exists "Categories are public" on public.categories;
 create policy "Categories are public" on public.categories for select using (not public.site_is_locked() or public.is_admin());
@@ -614,6 +705,8 @@ create policy "Admins delete profile media" on storage.objects
 grant usage on schema public to anon, authenticated;
 
 grant select on public.profiles, public.categories, public.scripts, public.script_likes, public.comments, public.comment_likes to anon, authenticated;
+grant select on public.creator_follows to anon, authenticated;
+grant insert, delete on public.creator_follows to authenticated;
 grant insert, update, delete on public.profiles, public.categories, public.scripts to authenticated;
 grant insert, update, delete on public.script_likes, public.comments, public.comment_likes to authenticated;
 grant select on public.script_feedback to anon, authenticated;

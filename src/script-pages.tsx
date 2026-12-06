@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, Bookmark, Check, Code2, Copy, Eye, Flag,
-  FileCode2, MessageCircle, ShieldAlert, ThumbsDown, ThumbsUp, Upload, X,
+  FileCode2, Gamepad2, MessageCircle, Play, ShieldAlert, ThumbsDown, ThumbsUp, Upload, X,
 } from 'lucide-react'
 import { PageFrame, uploadProfileImage } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -15,6 +15,12 @@ type ScriptRecord = {
   title: string
   game_name: string
   game_id: string | null
+  game_url: string | null
+  game_icon_url: string | null
+  video_url: string | null
+  has_key_system: boolean
+  key_type: 'free' | 'paid'
+  featured: boolean
   description: string
   source_code: string
   views: number
@@ -27,6 +33,29 @@ type ScriptComment = { id: string; body: string; created_at: string; author: str
 type Counts = { likes: number; dislikes: number; works: number; notWorking: number }
 type ReportTarget = { commentId: string | null; label: string }
 
+function getVideoEmbedUrl(value: unknown) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  try {
+    const url = new URL(value.trim())
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '')
+    let videoId: string | undefined
+    if (hostname === 'youtube.com' || hostname === 'm.youtube.com') {
+      videoId = url.searchParams.get('v') ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1]
+    } else if (hostname === 'youtu.be') {
+      videoId = url.pathname.split('/').filter(Boolean)[0]
+    }
+    if (videoId && /^[\w-]{11}$/.test(videoId)) return `https://www.youtube-nocookie.com/embed/${videoId}`
+    if (hostname === 'vimeo.com' || hostname === 'player.vimeo.com') {
+      videoId = url.pathname.match(/\/(?:video\/)?(\d+)(?:\/|$)/)?.[1]
+      if (videoId) return `https://player.vimeo.com/video/${videoId}`
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
 export function UploadPage() {
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
@@ -34,6 +63,10 @@ export function UploadPage() {
   const [submitting, setSubmitting] = useState(false)
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null)
+  const [gameUrl, setGameUrl] = useState('')
+  const [gameDetails, setGameDetails] = useState<{ id: string; name: string; url: string; icon: string | null } | null>(null)
+  const [resolvingGame, setResolvingGame] = useState(false)
+  const [hasKeySystem, setHasKeySystem] = useState(false)
   const [postingRestriction, setPostingRestriction] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
@@ -105,14 +138,21 @@ export function UploadPage() {
     }
     const form = new FormData(event.currentTarget)
     const title = String(form.get('title') ?? '').trim()
-    const gameName = String(form.get('game_name') ?? '').trim()
+    const hasKeySystem = form.get('has_key_system') === 'on'
+    const keyType = String(form.get('key_type') ?? 'free')
     const description = String(form.get('description') ?? '').trim()
     const sourceCode = String(form.get('source_code') ?? '').trim()
+    const videoUrl = String(form.get('video_url') ?? '').trim()
     const categoryId = String(form.get('category_id') ?? '')
     const visibility = String(form.get('visibility') ?? 'public')
-    if (title.length < 4 || gameName.length < 2 || description.length < 20 || !sourceCode || !categoryId) {
+    if (videoUrl && !getVideoEmbedUrl(videoUrl)) {
       setError(true)
-      setStatus('Complete all required fields before publishing.')
+      setStatus('Enter a supported YouTube or Vimeo video URL.')
+      return
+    }
+    if (title.length < 4 || !gameDetails || description.length < 20 || !sourceCode || !categoryId) {
+      setError(true)
+      setStatus('Resolve a valid Roblox game link and complete all required fields before publishing.')
       return
     }
     setSubmitting(true)
@@ -136,13 +176,18 @@ export function UploadPage() {
       id,
       author_id: session.id,
       title,
-      game_name: gameName,
-      game_id: String(form.get('game_id') ?? '').trim() || null,
+      game_name: gameDetails.name,
+      game_id: gameDetails.id,
+      game_url: gameDetails.url,
+      game_icon_url: gameDetails.icon,
+      has_key_system: hasKeySystem,
+      key_type: keyType,
       description,
       source_code: sourceCode,
       category_id: categoryId,
       visibility,
       thumbnail_url: thumbnailUrl,
+      video_url: videoUrl || null,
     })
     setSubmitting(false)
     if (insertError) {
@@ -160,6 +205,54 @@ export function UploadPage() {
     window.location.assign(`/script.html?id=${encodeURIComponent(id)}`)
   }
 
+  const resolveGame = async () => {
+    let placeId = ''
+    try {
+      const parsed = new URL(gameUrl.trim())
+      if (!/(^|\.)roblox\.com$/i.test(parsed.hostname)) throw new Error('Use a valid roblox.com game link.')
+      placeId = parsed.pathname.match(/\/games\/(\d+)/i)?.[1] ?? parsed.searchParams.get('placeId') ?? parsed.searchParams.get('id') ?? ''
+    } catch {
+      setError(true)
+      setStatus('Enter a valid Roblox game URL, such as https://www.roblox.com/games/123456789/.')
+      return
+    }
+    if (!/^\d+$/.test(placeId)) {
+      setError(true)
+      setStatus('That Roblox URL does not contain a place ID.')
+      return
+    }
+    setResolvingGame(true)
+    setGameDetails(null)
+    setError(false)
+    setStatus('')
+    try {
+      if (!supabase) throw new Error('Supabase is not configured.')
+      const { data, error: lookupError } = await supabase.functions.invoke('roblox-game', { body: { placeId } })
+      if (lookupError) {
+        let message = lookupError.message
+        if ('context' in lookupError && lookupError.context instanceof Response) {
+          const errorBody = await lookupError.context.json() as { error?: string }
+          if (errorBody.error) message = errorBody.error
+        } else if (lookupError.name === 'FunctionsFetchError') {
+          message = 'Could not reach the Roblox lookup service. Deploy supabase/functions/roblox-game to your Supabase project.'
+        }
+        throw new Error(message)
+      }
+      if (data?.error) throw new Error(data.error)
+      setGameDetails({
+        id: data.id,
+        name: data.name,
+        url: data.url,
+        icon: data.icon ?? null,
+      })
+    } catch (lookupError) {
+      setError(true)
+      setStatus(lookupError instanceof Error ? lookupError.message : 'Could not resolve the Roblox game link.')
+    } finally {
+      setResolvingGame(false)
+    }
+  }
+
   return (
     <PageFrame current="upload">
       <section className="upload-page">
@@ -169,7 +262,7 @@ export function UploadPage() {
           <div>
             <span className="standalone-eyebrow">ROBLOX LUAU</span>
             <h1>Share a script</h1>
-            <p>Publish readable, original Luau scripts and help other creators learn and build.</p>
+            <p>Publish original Luau scripts and help other creators learn and build.</p>
           </div>
         </header>
         {!isSupabaseConfigured ? <div className="page-notice page-notice-error">Connect Supabase to publish a resource.</div>
@@ -180,14 +273,16 @@ export function UploadPage() {
                 <div className="upload-form-section">
                   <div className="upload-form-heading"><span>01</span><div><h2>Resource details</h2><p>Tell creators what you made and where it fits.</p></div></div>
                   <label>Title<input name="title" required minLength={4} maxLength={100} placeholder="e.g. Responsive inventory interface" /></label>
-                  <div className="upload-form-row">
-                    <label>Game or project<input name="game_name" required minLength={2} maxLength={100} placeholder="Game or experience name" /></label>
-                    <label>Game ID <small>Optional</small><input name="game_id" inputMode="numeric" placeholder="Place or experience ID" /></label>
-                  </div>
+                  <label className="game-link-field">Roblox game link<span className="game-link-controls"><input name="game_url" type="url" required value={gameUrl} onChange={(event) => { setGameUrl(event.target.value); setGameDetails(null) }} placeholder="https://www.roblox.com/games/..." /><button className="page-secondary-button" type="button" disabled={resolvingGame || !gameUrl.trim()} onClick={resolveGame}>{resolvingGame ? 'Looking up game…' : 'Find game'}</button></span>
+                    {gameDetails && <span className="game-link-preview">{gameDetails.icon && <img src={gameDetails.icon} alt="" />}<span><b>{gameDetails.name}</b><small>Place ID: {gameDetails.id}</small></span><a href={gameDetails.url} target="_blank" rel="noreferrer">Open game</a></span>}
+                  </label>
+                  <label>Video URL (optional)<input name="video_url" type="url" placeholder="https://www.youtube.com/watch?v=..." /><small>Supports YouTube and Vimeo. The video will appear on your post.</small></label>
                   <div className="upload-form-row">
                     <label>Category<select name="category_id" required defaultValue=""><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
                     <label>Visibility<select name="visibility" defaultValue="public"><option value="public">Public — listed in the library</option><option value="private">Private — only you can view</option></select></label>
                   </div>
+                  <label className="key-system-toggle"><span><input type="checkbox" name="has_key_system" checked={hasKeySystem} onChange={(event) => setHasKeySystem(event.target.checked)} /> Script has a key system</span><small>Leave unchecked if the script does not use a key.</small></label>
+                  {hasKeySystem && <label>Key type<select name="key_type" defaultValue="free"><option value="free">Free</option><option value="paid">Paid</option></select><small>This describes the key only; the site does not process payments.</small></label>}
                   <label>Description<textarea name="description" required minLength={20} maxLength={2000} rows={5} placeholder="Describe what the code does, how it works, and how to use it." /></label>
                   <label className="upload-thumbnail-field">Cover image <small>Optional · JPG, PNG, WebP, or GIF · 5 MB max</small>
                     <input name="thumbnail_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => {
@@ -219,11 +314,11 @@ export function UploadPage() {
                   </label>
                 </div>
                 <div className="upload-form-section">
-                  <div className="upload-form-heading"><span>02</span><div><h2>Luau source</h2><p>Keep code readable so other creators can inspect and understand it.</p></div></div>
-                  <label>Source code<textarea className="upload-luau-editor" name="source_code" required maxLength={50000} spellCheck={false} placeholder="-- Paste your readable, original Luau code here" /></label>
+                  <div className="upload-form-heading"><span>02</span><div><h2>Luau source</h2><p>Share your code with the community.</p></div></div>
+                  <label>Source code<textarea className="upload-luau-editor" name="source_code" required maxLength={50000} spellCheck={false} placeholder="-- Paste your original Luau code here" /></label>
                 </div>
                 {status && <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{status}</div>}
-                <div className="upload-submit-row"><p>Obfuscated, packed, or intentionally unreadable code is not allowed. See the <a href="/rules.html">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
+                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules.html">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
               </form>}
       </section>
     </PageFrame>
@@ -265,7 +360,7 @@ export function ScriptDetailPage() {
       const [authResult, scriptResult, commentsResult] = await Promise.all([
         supabase.auth.getSession(),
         supabase.from('scripts')
-          .select('id,author_id,title,game_name,game_id,description,source_code,views,created_at,visibility,profiles!scripts_author_id_fkey(username,avatar_url,verified),categories(name)')
+          .select('id,author_id,title,game_name,game_id,game_url,game_icon_url,video_url,has_key_system,key_type,featured,description,source_code,views,created_at,visibility,profiles!scripts_author_id_fkey(username,avatar_url,verified),categories(name)')
           .eq('id', scriptId).maybeSingle(),
         supabase.from('comments')
           .select('id,body,created_at,profiles!comments_author_id_fkey(username,verified)')
@@ -302,7 +397,8 @@ export function ScriptDetailPage() {
         return
       }
       const row = scriptResult.data as unknown as {
-        id: string; author_id: string; title: string; game_name: string; game_id: string | null; description: string
+        id: string; author_id: string; title: string; game_name: string; game_id: string | null; game_url: string | null
+        game_icon_url: string | null; video_url: string | null; has_key_system: boolean; key_type: 'free' | 'paid'; featured: boolean; description: string
         source_code: string; views: number; created_at: string; visibility: string
         profiles: { username: string; avatar_url: string | null; verified: boolean } | null
         categories: { name: string } | null
@@ -312,6 +408,18 @@ export function ScriptDetailPage() {
         author: row.profiles,
         category: row.categories,
       })
+      if (row.visibility === 'public' && sessionStorage.getItem(`script-viewed:${row.id}`) !== 'true') {
+        sessionStorage.setItem(`script-viewed:${row.id}`, 'true')
+        const { data: updatedViews, error: viewError } = await supabase.rpc('register_script_view', { target_script_id: row.id })
+        if (!active) return
+        if (viewError) {
+          sessionStorage.removeItem(`script-viewed:${row.id}`)
+          setError(true)
+          setStatus(`Could not record this view: ${explainSupabaseError(viewError)}`)
+        } else if (typeof updatedViews === 'number') {
+          setScript((current) => current ? { ...current, views: updatedViews } : current)
+        }
+      }
       if (commentsResult.error) {
         setError(true)
         setStatus(commentsResult.error.message)
@@ -502,6 +610,8 @@ export function ScriptDetailPage() {
     }
   }
 
+  const videoEmbedUrl = script ? getVideoEmbedUrl(script.video_url) : null
+
   return (
     <PageFrame current="script">
       <section className="script-detail-page">
@@ -519,7 +629,12 @@ export function ScriptDetailPage() {
                     <span><b>{script.author?.username ?? 'Creator'}{script.author?.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Creator</small></span>
                   </a>
                   <span><Eye size={14} /> {Number(script.views).toLocaleString()} views</span>
-                  <span>{script.game_name}</span>
+                  <div className="script-game-link">
+                    {script.game_icon_url && <img src={script.game_icon_url} alt="" />}
+                    <span>{script.game_name}{script.game_id && <small>Place ID: {script.game_id}</small>}</span>
+                    {script.game_id && <a className="script-game-play" href={`https://www.roblox.com/games/${encodeURIComponent(script.game_id)}/`} target="_blank" rel="noopener noreferrer"><Gamepad2 size={13} /> Play game</a>}
+                  </div>
+                  <span className={`script-key-tag ${script.has_key_system ? script.key_type : 'none'}`}>{script.has_key_system ? `Has key · ${script.key_type === 'paid' ? 'Paid' : 'Free'}` : 'No key'}</span>
                   <span>{new Date(script.created_at).toLocaleDateString()}</span>
                   <button className="script-report-button" onClick={() => openReport({ commentId: null, label: 'this resource' })}><Flag size={14} /> Report</button>
                 </div>
@@ -527,6 +642,7 @@ export function ScriptDetailPage() {
 
               <div className="script-detail-grid">
                 <main className="script-detail-main">
+                  {videoEmbedUrl && <section className="script-video-card"><div className="script-section-title"><div><Play size={16} /><h2>Video</h2></div></div><div className="script-video-frame"><iframe src={videoEmbedUrl} title={`${script.title} video`} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></section>}
                   <section className="script-code-card">
                     <div className="script-code-toolbar"><span><Code2 size={15} /> SOURCE CODE <i>Luau</i></span><button className="page-secondary-button" onClick={copySource}><Copy size={14} /> Copy code</button></div>
                     <pre className="script-detail-code"><code>{script.source_code}</code></pre>
@@ -555,7 +671,7 @@ export function ScriptDetailPage() {
                     <div className="script-working-poll"><b>Does it work for you?</b><p>Share your result to help other creators.</p><div><button className={myFeedback === true ? 'is-selected' : ''} onClick={() => voteWorks(true)}><Check size={14} /> Works <span>{counts.works}</span></button><button className={myFeedback === false ? 'is-selected' : ''} onClick={() => voteWorks(false)}><X size={14} /> Not yet <span>{counts.notWorking}</span></button></div></div>
                     {status && <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{status}</div>}
                   </section>
-                  <section className="script-detail-note"><Code2 size={17} /><b>Readable code only</b><p>Obfuscated, packed, or intentionally unreadable code is not allowed. Review scripts before using them.</p><a href="/rules.html">Read community rules <ArrowRight size={14} /></a></section>
+                  <section className="script-detail-note"><Code2 size={17} /><b>Review before use</b><p>User-submitted scripts may not be safe or suitable for your project. Review code before running it.</p><a href="/rules.html">Read community rules <ArrowRight size={14} /></a></section>
                 </aside>
               </div>
               {reportTarget && <div className="modal-backdrop" onMouseDown={(event) => {

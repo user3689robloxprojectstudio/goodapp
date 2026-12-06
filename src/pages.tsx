@@ -2,17 +2,60 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Check, Code2, FileText, ImagePlus,
-  LayoutDashboard, LockKeyhole, LogIn, LogOut, ShieldAlert, Trash2, Upload, UserRound, X,
+  LayoutDashboard, LockKeyhole, LogIn, LogOut, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
 } from 'lucide-react'
 import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 
 type SessionInfo = { id: string; email?: string }
-type Profile = { id: string; username: string; bio: string; avatar_url: string | null; banner_url: string | null; created_at: string; role?: string; verified?: boolean }
+const socialPlatforms = [
+  { key: 'discord', label: 'Discord', placeholder: 'https://discord.gg/your-invite', hosts: ['discord.com', 'discord.gg'] },
+  { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourchannel', hosts: ['youtube.com', 'youtu.be'] },
+  { key: 'x', label: 'X', placeholder: 'https://x.com/yourname', hosts: ['x.com', 'twitter.com'] },
+  { key: 'twitch', label: 'Twitch', placeholder: 'https://twitch.tv/yourname', hosts: ['twitch.tv'] },
+  { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourprofile', hosts: ['facebook.com', 'fb.com'] },
+  { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourname', hosts: ['instagram.com'] },
+  { key: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@yourname', hosts: ['tiktok.com'] },
+  { key: 'github', label: 'GitHub', placeholder: 'https://github.com/yourname', hosts: ['github.com'] },
+] as const
+type SocialPlatform = typeof socialPlatforms[number]['key']
+type SocialLinks = Partial<Record<SocialPlatform, string>>
+type Profile = { id: string; username: string; bio: string; avatar_url: string | null; banner_url: string | null; social_links: SocialLinks; created_at: string; role?: string; verified?: boolean }
 type UserScript = { id: string; title: string; game_name: string; description: string; views: number; created_at: string; visibility?: string }
 type UserWarning = { id: string; reason: string; created_at: string }
 type WarningRemovalRequest = { id: string; warning_id: string | null; status: 'pending' | 'approved' | 'denied'; request_message: string; admin_note: string | null; created_at: string }
+
+function safeSocialUrl(platform: SocialPlatform, value: unknown) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  const definition = socialPlatforms.find((item) => item.key === platform)
+  if (!definition) return null
+  try {
+    const url = new URL(value.trim())
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '')
+    if (!definition.hosts.some((host) => host === hostname)) return null
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
+function SocialLinks({ links }: { links: SocialLinks }) {
+  const entries = socialPlatforms.flatMap((platform) => {
+    const url = safeSocialUrl(platform.key, links[platform.key])
+    return url ? [{ label: platform.label, url }] : []
+  })
+  if (!entries.length) return null
+  return <nav className="social-links" aria-label="Social links">{entries.map((entry) => <a href={entry.url} key={entry.label} target="_blank" rel="noreferrer">{entry.label}<ArrowRight size={12} /></a>)}</nav>
+}
+
+function profileUpdateErrorMessage(error: { code?: string; message: string }) {
+  if (error.code === '23505' && error.message.includes('profiles_username_ci_unique_idx')) {
+    return 'That username is already taken. Usernames are case-insensitive.'
+  }
+  return error.message
+}
 
 export function PageFrame({ children, current }: { children: ReactNode; current: string }) {
   const isAdmin = useIsAdmin()
@@ -67,8 +110,9 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
         </a>
         <nav className="standalone-nav" aria-label="Main navigation">
           <a href="/index.html">Discover</a>
+          <a href="/creators.html" className={current === 'creators' ? 'current' : ''}>Creators</a>
           <a href="/upload.html" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
-          <a href="/profile.html" className={current === 'profile' ? 'current' : ''}>Profile</a>
+          <a href={signedIn ? '/dashboard.html' : '/profile.html'} className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>{signedIn ? 'Dashboard' : 'Profile'}</a>
           <a href="/rules.html" className={current === 'rules' ? 'current' : ''}>Rules</a>
           {isAdmin && <><a href="/admin.html" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown.html" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
         </nav>
@@ -181,6 +225,23 @@ export function LoginPage() {
     const email = String(form.get('email') ?? '').trim()
     const password = String(form.get('password') ?? '')
     const username = String(form.get('username') ?? '').trim()
+    if (mode === 'signup') {
+      const usernamePattern = username.replace(/[\\%_]/g, '\\$&')
+      const { data: existingProfile, error: usernameError } = await supabase
+        .from('profiles').select('id').ilike('username', usernamePattern).limit(1).maybeSingle()
+      if (usernameError) {
+        setBusy(false)
+        setError(true)
+        setStatus(`Could not check username availability: ${usernameError.message}`)
+        return
+      }
+      if (existingProfile) {
+        setBusy(false)
+        setError(true)
+        setStatus('That username is already taken. Usernames are case-insensitive.')
+        return
+      }
+    }
     const result = mode === 'signup'
       ? await supabase.auth.signUp({
         email,
@@ -210,7 +271,7 @@ export function LoginPage() {
         {session ? (
           <div className="page-session">
             <Notice>You are signed in to your creator account.</Notice>
-            <a className="page-primary-link" href="/profile.html"><UserRound size={16} /> Go to your profile <ArrowRight size={16} /></a>
+            <a className="page-primary-link" href="/dashboard.html"><LayoutDashboard size={16} /> Go to your dashboard <ArrowRight size={16} /></a>
             <button className="page-secondary-button" onClick={async () => {
               const { error: signOutError } = await supabase!.auth.signOut()
               if (signOutError) { setError(true); setStatus(signOutError.message) }
@@ -262,6 +323,10 @@ export function ProfilePage() {
   const [postingLockReason, setPostingLockReason] = useState('')
   const [totalLikes, setTotalLikes] = useState(0)
   const [totalViews, setTotalViews] = useState(0)
+  const [followerCount, setFollowerCount] = useState(0)
+  const [followingCount, setFollowingCount] = useState(0)
+  const [isFollowingProfile, setIsFollowingProfile] = useState(false)
+  const [followBusy, setFollowBusy] = useState(false)
   const [activeTab, setActiveTab] = useState<'uploads' | 'liked' | 'saved'>(() => new URLSearchParams(window.location.search).get('tab') === 'saved' ? 'saved' : 'uploads')
   const [busy, setBusy] = useState(true)
   const [status, setStatus] = useState('')
@@ -288,7 +353,7 @@ export function ProfilePage() {
         setStatus('Log in to view your profile, or visit a public profile with ?username=name.')
         return
       }
-      let profileQuery = supabase.from('profiles').select('id,username,bio,avatar_url,banner_url,created_at,role,verified')
+      let profileQuery = supabase.from('profiles').select('id,username,bio,avatar_url,banner_url,social_links,created_at,role,verified')
       profileQuery = usernameQuery ? profileQuery.eq('username', usernameQuery) : profileQuery.eq('id', viewer!.id)
       const { data: found, error: profileError } = await profileQuery.maybeSingle()
       if (profileError) {
@@ -302,6 +367,34 @@ export function ProfilePage() {
       const userProfile = found as Profile
       if (active) setProfile(userProfile)
       const viewingOwnProfile = viewer?.id === userProfile.id
+      const [followersResult, followingResult] = await Promise.all([
+        supabase.from('creator_follows').select('follower_id', { count: 'exact', head: true }).eq('followed_id', userProfile.id),
+        supabase.from('creator_follows').select('followed_id', { count: 'exact', head: true }).eq('follower_id', userProfile.id),
+      ])
+      const followsError = followersResult.error ?? followingResult.error
+      if (followsError) {
+        if (active) { setError(true); setStatus(explainSupabaseError(followsError)); setBusy(false) }
+        return
+      }
+      if (followersResult.count === null || followingResult.count === null) {
+        if (active) { setError(true); setStatus('Supabase returned no creator follow counts.'); setBusy(false) }
+        return
+      }
+      let viewerFollowsProfile = false
+      if (viewer && !viewingOwnProfile) {
+        const { data: followRow, error: followError } = await supabase.from('creator_follows')
+          .select('followed_id').eq('follower_id', viewer.id).eq('followed_id', userProfile.id).maybeSingle()
+        if (followError) {
+          if (active) { setError(true); setStatus(explainSupabaseError(followError)); setBusy(false) }
+          return
+        }
+        viewerFollowsProfile = Boolean(followRow)
+      }
+      if (active) {
+        setFollowerCount(followersResult.count)
+        setFollowingCount(followingResult.count)
+        setIsFollowingProfile(viewerFollowsProfile)
+      }
       if (viewingOwnProfile) {
         const [moderationResult, warningsResult, requestsResult] = await Promise.all([
           supabase.from('account_moderation').select('posting_locked,posting_lock_reason').eq('user_id', userProfile.id).maybeSingle(),
@@ -395,8 +488,8 @@ export function ProfilePage() {
       banner_url: bannerUrl,
     }
     const { data, error: updateError } = await supabase.from('profiles').update(updates)
-      .eq('id', session.id).select('id,username,bio,avatar_url,banner_url,created_at,role,verified').single()
-    if (updateError) { setError(true); setStatus(updateError.message); return }
+      .eq('id', session.id).select('id,username,bio,avatar_url,banner_url,social_links,created_at,role,verified').single()
+    if (updateError) { setError(true); setStatus(profileUpdateErrorMessage(updateError)); return }
     setProfile(data as Profile)
     setStatus('Profile updated.')
     setError(false)
@@ -445,6 +538,24 @@ export function ProfilePage() {
     setError(false)
   }
 
+  const toggleProfileFollow = async () => {
+    if (!supabase || !session || !profile || profile.id === session.id || followBusy) return
+    setFollowBusy(true)
+    setStatus('')
+    setError(false)
+    const result = isFollowingProfile
+      ? await supabase.from('creator_follows').delete().eq('follower_id', session.id).eq('followed_id', profile.id)
+      : await supabase.from('creator_follows').insert({ follower_id: session.id, followed_id: profile.id })
+    setFollowBusy(false)
+    if (result.error) {
+      setError(true)
+      setStatus(explainSupabaseError(result.error))
+      return
+    }
+    setIsFollowingProfile(!isFollowingProfile)
+    setFollowerCount((count) => Math.max(0, count + (isFollowingProfile ? -1 : 1)))
+  }
+
   const isOwner = Boolean(session && profile && session.id === profile.id)
   const rows = activeTab === 'uploads' ? scripts : activeTab === 'liked' ? likedScripts : savedScripts
   return (
@@ -462,14 +573,23 @@ export function ProfilePage() {
                 <div className="standalone-eyebrow">CREATOR PROFILE</div>
                 <h1>{profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h1>
                 <p>{profile.bio || 'This creator has not added a bio yet.'}</p>
+                <SocialLinks links={profile.social_links} />
                 <span>Member since {new Date(profile.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}</span>
               </div>
-              {isOwner && <span className="profile-owner-badge"><BadgeCheck size={15} /> Your profile</span>}
+              {isOwner ? <span className="profile-owner-badge"><BadgeCheck size={15} /> Your profile</span>
+                : session
+                  ? <button className={`profile-follow-button ${isFollowingProfile ? 'following' : ''}`} type="button" disabled={followBusy} onClick={toggleProfileFollow}>
+                    {isFollowingProfile ? <UserRoundCheck size={15} /> : <UserPlus size={15} />}
+                    {followBusy ? 'Please wait…' : isFollowingProfile ? 'Following' : 'Follow'}
+                  </button>
+                  : <a className="profile-follow-button" href="/login.html"><UserPlus size={15} /> Log in to follow</a>}
             </header>
             <div className="profile-stats">
               <div><strong>{scripts.length}</strong><span>Scripts uploaded</span></div>
               <div><strong>{totalLikes}</strong><span>Likes received</span></div>
               <div><strong>{totalViews.toLocaleString()}</strong><span>Total views</span></div>
+              <div><strong>{followerCount.toLocaleString()}</strong><span>Followers</span></div>
+              <div><strong>{followingCount.toLocaleString()}</strong><span>Following</span></div>
             </div>
             {isOwner && postingLockReason && <div className="page-notice page-notice-error">Posting is locked for this account. {postingLockReason}</div>}
             {isOwner && (
@@ -508,6 +628,228 @@ export function ProfilePage() {
           </>
         )         : <div className="profile-empty-page"><UserRound size={26} /><h1>{error ? 'Database setup required' : 'Profile unavailable'}</h1><p>{status}</p>{!session && <a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a>}</div>}
         {status && profile && <Notice error={error}>{status}</Notice>}
+      </section>
+    </PageFrame>
+  )
+}
+
+export function DashboardPage() {
+  const isAdmin = useIsAdmin()
+  const [session, setSession] = useState<SessionInfo | null>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [formKey, setFormKey] = useState(0)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      if (!supabase) {
+        setError(true)
+        setStatus('Supabase is not configured.')
+        setLoading(false)
+        return
+      }
+      const { data: authData, error: authError } = await supabase.auth.getSession()
+      if (!active) return
+      if (authError) {
+        setError(true)
+        setStatus(authError.message)
+        setLoading(false)
+        return
+      }
+      const currentSession = authData.session
+      if (!currentSession) {
+        setLoading(false)
+        return
+      }
+      setSession({ id: currentSession.user.id, email: currentSession.user.email })
+      const { data, error: profileError } = await supabase.from('profiles')
+        .select('id,username,bio,avatar_url,banner_url,social_links,created_at,role,verified')
+        .eq('id', currentSession.user.id).maybeSingle()
+      if (!active) return
+      if (profileError) {
+        setError(true)
+        setStatus(explainSupabaseError(profileError))
+      } else if (!data) {
+        setError(true)
+        setStatus('Your account profile could not be found.')
+      } else {
+        setProfile(data as Profile)
+      }
+      setLoading(false)
+    }
+    void load()
+    return () => { active = false }
+  }, [])
+
+  const saveSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !session || !profile) return
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const username = String(form.get('username') ?? '').trim()
+    if (username.length < 3 || username.length > 24) {
+      setError(true)
+      setStatus('Your username must be between 3 and 24 characters.')
+      return
+    }
+    const socialLinks: SocialLinks = {}
+    for (const platform of socialPlatforms) {
+      const value = String(form.get(`social_${platform.key}`) ?? '').trim()
+      if (!value) continue
+      const url = safeSocialUrl(platform.key, value)
+      if (!url) {
+        setError(true)
+        setStatus(`Enter a valid HTTPS ${platform.label} URL.`)
+        return
+      }
+      socialLinks[platform.key] = url
+    }
+    setSaving(true)
+    setStatus('')
+    setError(false)
+    let avatarUrl = profile.avatar_url
+    let bannerUrl = profile.banner_url
+    const uploadedPaths: string[] = []
+    const avatarFile = form.get('avatar_file')
+    if (avatarFile instanceof File && avatarFile.size > 0) {
+      const upload = await uploadProfileImage(avatarFile, session.id, 'avatar')
+      if (upload.error || !upload.url) {
+        setSaving(false)
+        setError(true)
+        setStatus(upload.error ?? 'The avatar upload did not return a URL.')
+        return
+      }
+      avatarUrl = upload.url
+      if (upload.path) uploadedPaths.push(upload.path)
+    }
+    const bannerFile = form.get('banner_file')
+    if (bannerFile instanceof File && bannerFile.size > 0) {
+      const upload = await uploadProfileImage(bannerFile, session.id, 'banner')
+      if (upload.error || !upload.url) {
+        const cleanup = uploadedPaths.length ? await supabase.storage.from('profile-media').remove(uploadedPaths) : null
+        setSaving(false)
+        setError(true)
+        const uploadMessage = upload.error ?? 'The banner upload did not return a URL.'
+        setStatus(cleanup?.error ? `${uploadMessage} The previously uploaded image could not be cleaned up: ${cleanup.error.message}` : uploadMessage)
+        return
+      }
+      bannerUrl = upload.url
+      if (upload.path) uploadedPaths.push(upload.path)
+    }
+    const { data, error: updateError } = await supabase.from('profiles').update({
+      username,
+      bio: String(form.get('bio') ?? '').trim(),
+      avatar_url: avatarUrl,
+      banner_url: bannerUrl,
+      social_links: socialLinks,
+    }).eq('id', session.id).select('id,username,bio,avatar_url,banner_url,social_links,created_at,role,verified').single()
+    setSaving(false)
+    if (updateError) {
+      const cleanup = uploadedPaths.length ? await supabase.storage.from('profile-media').remove(uploadedPaths) : null
+      setError(true)
+      const message = profileUpdateErrorMessage(updateError)
+      setStatus(cleanup?.error
+        ? `${message} The newly uploaded image could not be cleaned up: ${cleanup.error.message}`
+        : message)
+      return
+    }
+    setProfile(data as Profile)
+    setFormKey((key) => key + 1)
+    setStatus('Your profile settings were saved.')
+  }
+
+  const deleteAccount = async () => {
+    if (!supabase || !session) return
+    const confirmation = window.prompt('This permanently deletes your account, scripts, comments, and profile. Type DELETE to confirm.')
+    if (confirmation !== 'DELETE') return
+    setDeleting(true)
+    setStatus('')
+    setError(false)
+    const { data, error: deleteError } = await supabase.functions.invoke('delete-account', { body: { confirmation } })
+    setDeleting(false)
+    if (deleteError) {
+      let message = deleteError.message
+      if ('context' in deleteError && deleteError.context instanceof Response) {
+        const errorBody = await deleteError.context.json() as { error?: string }
+        if (errorBody.error) message = errorBody.error
+      } else if (deleteError.name === 'FunctionsFetchError') {
+        message = 'Could not reach the account deletion service. Deploy supabase/functions/delete-account to your Supabase project.'
+      }
+      setError(true)
+      setStatus(message)
+      return
+    }
+    if (data?.error) {
+      setError(true)
+      setStatus(data.error)
+      return
+    }
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+    if (signOutError) {
+      setError(true)
+      setStatus(`Your account was deleted, but this browser session could not be cleared: ${signOutError.message}`)
+      return
+    }
+    window.location.assign('/index.html')
+  }
+
+  return (
+    <PageFrame current="dashboard">
+      <section className="dashboard-page">
+        {loading ? <div className="page-loading">Loading your dashboard…</div>
+          : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in to continue</h2><p>Your dashboard and account settings are available after you log in.</p><a className="page-primary-link" href="/login.html">Log in <ArrowRight size={15} /></a></div>
+            : !profile ? <div className="admin-gate"><ShieldAlert size={26} /><h2>Dashboard unavailable</h2><p>{status || 'Your account profile could not be loaded.'}</p></div>
+              : <>
+                <header className="dashboard-page-heading">
+                  <span className="standalone-eyebrow"><LayoutDashboard size={14} /> CREATOR DASHBOARD</span>
+                  <h1>Hello, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h1>
+                  <p>Your scripts and account settings, all in one place.</p>
+                </header>
+                <div className="dashboard-layout">
+                  <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
+                    <span className="dashboard-sidebar-label">WORKSPACE</span>
+                    <a href="#overview"><LayoutDashboard size={16} /> Overview</a>
+                    <a href="/upload.html"><Upload size={16} /> Upload</a>
+                    {isAdmin && <a href="/admin.html"><ShieldAlert size={16} /> Admin panel</a>}
+                    <a href="#settings"><Settings size={16} /> Settings</a>
+                  </aside>
+                  <div className="dashboard-content">
+                    <section className="dashboard-welcome-card" id="overview">
+                      <div className="dashboard-welcome-profile">
+                        <span className="dashboard-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.username.slice(0, 1).toUpperCase()}</span>
+                        <div><h2>Welcome back, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</h2><p>{profile.bio || 'Add a short bio in Settings to introduce yourself.'}</p></div>
+                      </div>
+                      <a className="page-secondary-link" href="/profile.html">View public profile <ArrowRight size={14} /></a>
+                    </section>
+                    <section className="dashboard-quick-links" aria-label="Quick actions">
+                      <a href="/upload.html"><Upload size={18} /><span><b>Upload a script</b><small>Share something with the community.</small></span><ArrowRight size={15} /></a>
+                      {isAdmin && <a href="/admin.html"><ShieldAlert size={18} /><span><b>Admin panel</b><small>Manage scripts, users, and reports.</small></span><ArrowRight size={15} /></a>}
+                      <a href="#settings"><Settings size={18} /><span><b>Account settings</b><small>Update your profile or delete your account.</small></span><ArrowRight size={15} /></a>
+                    </section>
+                    <section className="dashboard-settings" id="settings">
+                      <header><h2>Profile settings</h2><p>Change your username, biography, images, and social links.</p></header>
+                      <form className="profile-edit-card dashboard-settings-form" key={formKey} onSubmit={saveSettings}>
+                        <label>Username<input name="username" required minLength={3} maxLength={24} defaultValue={profile.username} /></label>
+                        <label>Biography<textarea name="bio" maxLength={280} defaultValue={profile.bio} placeholder="A short introduction (280 characters max)" /></label>
+                        <label><span><ImagePlus size={14} /> Profile icon <small>JPG, PNG, WebP or GIF · up to 5 MB</small></span>{profile.avatar_url ? <span className="dashboard-image-preview"><img src={profile.avatar_url} alt="Current profile icon" /><small>Current icon saved. Choose a file only to replace it.</small></span> : <small className="dashboard-no-image">No icon saved yet.</small>}<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" /></label>
+                        <label><span><ImagePlus size={14} /> Profile banner <small>JPG, PNG, WebP or GIF · up to 5 MB</small></span>{profile.banner_url ? <span className="dashboard-image-preview banner-preview"><img src={profile.banner_url} alt="Current profile banner" /><small>Current banner saved. Choose a file only to replace it.</small></span> : <small className="dashboard-no-image">No banner saved yet.</small>}<input name="banner_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" /></label>
+                        <div className="dashboard-social-fields"><h3>Social links</h3><p>Optional links shown on your public profile.</p>{socialPlatforms.map((platform) => <label key={platform.key}>{platform.label}<input name={`social_${platform.key}`} type="url" defaultValue={profile.social_links?.[platform.key] ?? ''} placeholder={platform.placeholder} /></label>)}</div>
+                        <button className="page-primary-button" type="submit" disabled={saving}><Check size={15} /> {saving ? 'Saving…' : 'Save settings'}</button>
+                      </form>
+                    </section>
+                    <section className="dashboard-danger-zone">
+                      <div><h2>Delete account</h2><p>Permanently delete your account, profile, scripts, comments, and uploaded images. This cannot be undone.</p></div>
+                      <button className="page-danger-button" type="button" onClick={() => void deleteAccount()} disabled={deleting}><Trash2 size={14} /> {deleting ? 'Deleting…' : 'Delete account'}</button>
+                    </section>
+                  </div>
+                </div>
+              </>}
+        {status && <Notice error={error}>{status}</Notice>}
       </section>
     </PageFrame>
   )
@@ -602,7 +944,7 @@ export function AdminPage() {
 
   const setFeatured = async (script: AdminScript) => {
     if (!supabase) return
-    await mutate(() => supabase!.from('scripts').update({ featured: !script.featured }).eq('id', script.id), script.featured ? 'Script removed from featured.' : 'Script featured.')
+    await mutate(() => supabase!.from('scripts').update({ featured: !script.featured }).eq('id', script.id), script.featured ? 'Script removed from trending.' : 'Script added to trending.')
   }
 
   const setScriptModeration = async (script: AdminScript) => {
@@ -619,6 +961,22 @@ export function AdminPage() {
     await mutate(
       () => supabase!.from('profiles').update({ verified: !user.verified }).eq('id', user.id),
       user.verified ? 'Verification badge removed.' : 'Creator verified.',
+    )
+  }
+
+  const setAdminRole = async (user: AdminUser) => {
+    if (!supabase) return
+    const nextRole = user.role === 'admin' ? 'user' : 'admin'
+    if (user.id === session?.id && nextRole === 'user') {
+      setError(true)
+      setStatus('You cannot remove your own administrator access.')
+      return
+    }
+    const action = nextRole === 'admin' ? 'grant administrator access to' : 'remove administrator access from'
+    if (!window.confirm(`Are you sure you want to ${action} ${user.username}?`)) return
+    await mutate(
+      () => supabase!.from('profiles').update({ role: nextRole }).eq('id', user.id),
+      nextRole === 'admin' ? `${user.username} is now an administrator.` : `${user.username} is no longer an administrator.`,
     )
   }
 
@@ -670,13 +1028,13 @@ export function AdminPage() {
                   <section className="admin-section"><div className="admin-section-heading"><div><h2>Reports</h2><p>Review user-submitted content reports.</p></div><ShieldAlert size={19} /></div>
                     {reports.filter((report) => report.status === 'open').length ? reports.filter((report) => report.status === 'open').map((report) => <article className="admin-report-row" key={report.id}><div><b>{report.script_id ? 'Script report' : 'Comment report'}</b><p>{report.reason}</p><small>Submitted {new Date(report.created_at).toLocaleString()}</small></div><button className="page-secondary-button" onClick={() => resolveReport(report)}>Mark reviewed</button></article>) : <div className="admin-empty">No open reports.</div>}
                   </section>
-                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Scripts</h2><p>Feature, hide, or remove scripts and thumbnails.</p></div><Code2 size={19} /></div>
-                    {scripts.map((script) => <article className="admin-table-row" key={script.id}><div><b>{script.title}</b><small>{script.game_name} · {Number(script.views).toLocaleString()} views · {new Date(script.created_at).toLocaleDateString()} · {script.moderation_status === 'banned' ? 'Hidden' : 'Public status'}</small></div><div className="admin-row-actions"><button className="page-secondary-button" onClick={() => setFeatured(script)}>{script.featured ? 'Unfeature' : 'Feature'}</button><button className="page-secondary-button" onClick={() => setScriptModeration(script)}>{script.moderation_status === 'banned' ? 'Restore' : 'Hide'}</button>{script.thumbnail_url && <button className="page-secondary-button" onClick={() => removeScriptThumbnail(script)}>Remove thumbnail</button>}<button className="page-danger-button" onClick={() => deleteScript(script)}><X size={14} /> Delete</button></div></article>)}
+                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Scripts</h2><p>Choose trending scripts, hide, or remove scripts and thumbnails.</p></div><Code2 size={19} /></div>
+                    {scripts.map((script) => <article className="admin-table-row" key={script.id}><div><b>{script.title}</b><small>{script.game_name} · {Number(script.views).toLocaleString()} views · {new Date(script.created_at).toLocaleDateString()} · {script.moderation_status === 'banned' ? 'Hidden' : 'Public status'}</small></div><div className="admin-row-actions"><button className="page-secondary-button" onClick={() => setFeatured(script)}>{script.featured ? 'Remove trending' : 'Make trending'}</button><button className="page-secondary-button" onClick={() => setScriptModeration(script)}>{script.moderation_status === 'banned' ? 'Restore' : 'Hide'}</button>{script.thumbnail_url && <button className="page-secondary-button" onClick={() => removeScriptThumbnail(script)}>Remove thumbnail</button>}<button className="page-danger-button" onClick={() => deleteScript(script)}><X size={14} /> Delete</button></div></article>)}
                     {!scripts.length && <div className="admin-empty">No scripts have been published.</div>}
                   </section>
-                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Users</h2><p>Recent registered creator accounts. Manage bans, warnings, posting locks, verification, and profile images.</p></div><UserRound size={19} /></div>
+                  <section className="admin-section"><div className="admin-section-heading"><div><h2>Users</h2><p>Recent registered creator accounts. Manage administrator access, bans, warnings, posting locks, verification, and profile images.</p></div><UserRound size={19} /></div>
                     <div className="admin-row-actions admin-management-links"><a className="page-secondary-link" href="/ban.html">Manage bans</a><a className="page-secondary-link" href="/warn.html">Send a warning</a><a className="page-secondary-link" href="/lockdown.html">Website lockdown</a></div>
-                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn.html?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
+                    {users.map((user) => <article className="admin-table-row admin-user-row" key={user.id}><div><b>{user.username} {user.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}</b><small>Joined {new Date(user.created_at).toLocaleDateString()} · {user.is_banned ? 'Banned' : user.posting_locked ? 'Posting locked' : 'Active'}</small></div><div className="admin-row-actions"><span className={user.role === 'admin' ? 'role-chip admin-role' : 'role-chip'}>{user.role}</span><button className="page-secondary-button" disabled={user.id === session.id} onClick={() => setAdminRole(user)}>{user.role === 'admin' ? 'Remove admin' : 'Make admin'}</button><button className="page-secondary-button" onClick={() => setVerified(user)}>{user.verified ? 'Unverify' : 'Verify'}</button><a className="page-secondary-link" href={`/warn.html?user=${encodeURIComponent(user.id)}`}>Warn</a>{user.avatar_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'avatar_url')}>Remove avatar</button>}{user.banner_url && <button className="page-secondary-button" onClick={() => removeProfileImage(user, 'banner_url')}>Remove banner</button>}</div></article>)}
                   </section>
                 </>}
         {status && !authorized && error && <Notice error>{status}</Notice>}

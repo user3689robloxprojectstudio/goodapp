@@ -5,7 +5,8 @@ import {
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
-import { AdminPage, LegalPage, LoginPage, ProfilePage, useIsAdmin } from './pages'
+import { AdminPage, DashboardPage, LegalPage, LoginPage, ProfilePage, useIsAdmin } from './pages'
+import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 
@@ -18,10 +19,11 @@ type Script = {
   author: string
   authorVerified: boolean
   views: number
+  featured: boolean
   likes: number
   updated: string
-  source_code: string
   thumbnail_url: string | null
+  game_icon_url: string | null
   accent: string
   glyph: string
 }
@@ -33,9 +35,10 @@ function niceCount(value: number) {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value)
 }
 
-function HomePage() {
+function HomePage({ explore = false }: { explore?: boolean }) {
   const isAdmin = useIsAdmin()
   const [scripts, setScripts] = useState<Script[]>([])
+  const [communityStats, setCommunityStats] = useState<{ scripts: number; members: number; weeklyScripts: number } | null>(null)
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured)
   const [loadError, setLoadError] = useState('')
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('search') ?? '')
@@ -62,8 +65,8 @@ function HomePage() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession ? { id: nextSession.user.id, email: nextSession.user.email } : null)
     })
-    supabase.from('scripts').select('id,title,game_name,description,source_code,thumbnail_url,views,created_at,category_id,profiles!scripts_author_id_fkey(username,verified),categories(name),script_likes(value)')
-      .eq('visibility', 'public').order('created_at', { ascending: false }).limit(24)
+    supabase.from('scripts').select('id,title,game_name,game_icon_url,featured,description,thumbnail_url,views,created_at,category_id,profiles!scripts_author_id_fkey(username,verified),categories(name),script_likes(value)')
+      .eq('visibility', 'public').eq('moderation_status', 'active').order('featured', { ascending: false }).order('views', { ascending: false }).order('created_at', { ascending: false }).limit(explore ? 1000 : 50)
       .then(({ data, error }) => {
         if (error) {
           setScripts([])
@@ -81,8 +84,9 @@ function HomePage() {
             return {
               id: item.id, title: item.title, game_name: item.game_name, description: item.description,
               category: cat?.name ?? 'Learning', author: profile?.username ?? 'creator', authorVerified: profile?.verified ?? false,
-              views: Number(item.views), likes: likes?.filter((like) => like.value === 1).length ?? 0,
-              updated: 'Recently', source_code: item.source_code, thumbnail_url: item.thumbnail_url,
+              views: Number(item.views), featured: Boolean(item.featured),
+              game_icon_url: item.game_icon_url, likes: likes?.filter((like) => like.value === 1).length ?? 0,
+              updated: 'Recently', thumbnail_url: item.thumbnail_url,
               accent: cardAccents[index % cardAccents.length],
               glyph: cardGlyphs[index % cardGlyphs.length],
             }
@@ -99,6 +103,35 @@ function HomePage() {
       })
     return () => listener.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    const client = supabase
+    if (!client || explore) return
+    let active = true
+    const loadCommunityStats = async () => {
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+      const [scriptResult, memberResult, weeklyResult] = await Promise.all([
+        client.from('scripts').select('id', { count: 'exact', head: true }).eq('visibility', 'public').eq('moderation_status', 'active'),
+        client.from('profiles').select('id', { count: 'exact', head: true }),
+        client.from('scripts').select('id', { count: 'exact', head: true }).eq('visibility', 'public').eq('moderation_status', 'active').gte('created_at', weekAgo),
+      ])
+      if (!active) return
+      const error = scriptResult.error ?? memberResult.error ?? weeklyResult.error
+      if (error) {
+        setToastError(true)
+        setToast(`Could not load community statistics: ${explainSupabaseError(error)}`)
+        return
+      }
+      if (scriptResult.count === null || memberResult.count === null || weeklyResult.count === null) {
+        setToastError(true)
+        setToast('Could not load community statistics: Supabase returned no count.')
+        return
+      }
+      setCommunityStats({ scripts: scriptResult.count, members: memberResult.count, weeklyScripts: weeklyResult.count })
+    }
+    void loadCommunityStats()
+    return () => { active = false }
+  }, [explore])
 
   useEffect(() => {
     if (!supabase || !session) return
@@ -130,7 +163,19 @@ function HomePage() {
     setToast(message)
   }
   const openScript = (script: Script) => window.location.assign(`/script.html?id=${encodeURIComponent(script.id)}`)
+  const searchScripts = () => {
+    const search = query.trim()
+    if (explore) {
+      document.getElementById('scripts')?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
+    window.location.assign(`/explore.html${search ? `?search=${encodeURIComponent(search)}` : ''}`)
+  }
   const goToScripts = () => {
+    if (!explore) {
+      window.location.assign('/explore.html')
+      return
+    }
     document.getElementById('scripts')?.scrollIntoView({ behavior: 'smooth' })
     setActiveTab('Discover')
     setMobileMenu(false)
@@ -187,8 +232,8 @@ function HomePage() {
   const Card = ({ script, index }: { script: Script; index: number }) => (
     <article className={`script-card accent-${script.accent}`} style={{ animationDelay: `${index * 45}ms` }}>
       <button className={`card-art ${script.thumbnail_url ? 'has-thumbnail' : ''}`} onClick={() => openScript(script)} aria-label={`View ${script.title}`}>
-        {script.thumbnail_url ? <img className="card-thumbnail" src={script.thumbnail_url} alt="" /> : <><div className="art-glow" /><span className="art-glyph">{script.glyph}</span></>}
-        <div className="art-top"><span className="tag">{script.category}</span><span className="verified"><Code2 size={13} /> Example</span></div>
+        {script.thumbnail_url || script.game_icon_url ? <img className="card-thumbnail" src={script.thumbnail_url ?? script.game_icon_url ?? ''} alt="" /> : <><div className="art-glow" /><span className="art-glyph">{script.glyph}</span></>}
+        <div className="art-top"><span className="tag">{script.category}</span>{script.featured && <span className="verified"><TrendingUp size={13} /> Trending</span>}</div>
         <span className="art-game"><Gamepad2 size={13} /> {script.game_name}</span>
       </button>
       <div className="card-body">
@@ -211,13 +256,13 @@ function HomePage() {
           <span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span>
         </a>
         <nav className={`main-nav ${mobileMenu ? 'nav-open' : ''}`}>
-          {['Discover', 'Browse', 'Collections', 'Community'].map((item) =>
+          {['Discover', 'Browse', 'Collections', 'Creators'].map((item) =>
             <button key={item} className={activeTab === item ? 'nav-link active' : 'nav-link'} onClick={() => {
               setActiveTab(item)
               if (item === 'Browse') goToScripts()
               else if (item === 'Collections' && !session) setModal('login')
               else if (item === 'Collections') window.location.assign('/profile.html?tab=saved')
-              else if (item === 'Community') notify('Join the conversation in our Discord community.')
+              else if (item === 'Creators') window.location.assign('/creators.html')
               setMobileMenu(false)
             }}>{item}</button>
           )}
@@ -229,7 +274,7 @@ function HomePage() {
           <a className="discord-link" href="https://discord.com" target="_blank" rel="noreferrer"><img className="discord-icon" src="/assets/discord-mark.svg" alt="" /> Discord <ArrowUpRight size={12} /></a>
           <span className="top-divider" />
           {session
-            ? <div className="user-menu"><a className="user-pill" href="/profile.html"><span className="user-avatar">U</span><ChevronDown size={14} /></a><button className="signout-button" onClick={signOut}>Sign out</button></div>
+            ? <div className="user-menu"><a className="user-pill" href="/dashboard.html" aria-label="Open dashboard"><span className="user-avatar">U</span><ChevronDown size={14} /></a><button className="signout-button" onClick={signOut}>Sign out</button></div>
             : <a className="login-button" href="/login.html"><LogIn size={15} /> Log in</a>}
           <a className="signup-button" href={session ? '/upload.html' : '/login.html?mode=signup'}>{session ? <Upload size={16} /> : <Plus size={16} />} {session ? 'Upload script' : 'Sign up'}</a>
         </div>
@@ -241,50 +286,56 @@ function HomePage() {
           <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
           <div className="hero-inner">
             <div className="hero-copy">
-              <div className="eyebrow"><span className="eyebrow-dot" /> READABLE LUAU CREATOR COMMUNITY</div>
-              <h1>The home of<br /><span>Roblox scripts.</span></h1>
-              <p className="hero-description">Discover thoughtful scripts, share what you build, and learn from clear, readable code.</p>
-              <form className={`hero-search ${searchOpen ? 'search-focused' : ''}`} onSubmit={(event) => { event.preventDefault(); goToScripts() }}>
+              <div className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY SCRIPT LIBRARY</div>
+              <h1>Roblox scripts,<br /><span>made by creators.</span></h1>
+              <p className="hero-description">{communityStats
+                ? `Explore ${communityStats.scripts.toLocaleString()} public scripts shared by the community, with ${communityStats.weeklyScripts.toLocaleString()} added this week.`
+                : 'Explore scripts shared by the community, find your next idea, and share what you build.'}</p>
+              <form className={`hero-search ${searchOpen ? 'search-focused' : ''}`} onSubmit={(event) => { event.preventDefault(); searchScripts() }}>
                 <Search size={19} />
                 <input value={query} onFocus={() => setSearchOpen(true)} onBlur={() => setSearchOpen(false)} onChange={(event) => setQuery(event.target.value)} placeholder="Search scripts, games, or creators..." aria-label="Search scripts" />
                 {query && <button className="clear-search" type="button" onClick={() => setQuery('')} aria-label="Clear search"><X size={16} /></button>}
                 <button className="search-submit" type="submit">Search <span>↵</span></button>
               </form>
-              <div className="hero-meta"><span><span className="online-dot" /> Creator community</span><span className="meta-separator" /><span>No obfuscated code</span></div>
-            </div>
-            <div className="hero-showcase">
-              <div className="showcase-orbit orbit-a" /><div className="showcase-orbit orbit-b" />
-              <div className="showcase-card">
-                <div className="showcase-head"><span className="showcase-status"><span /> CREATOR LIBRARY</span><button onClick={goToScripts}><ArrowUpRight size={15} /></button></div>
-                <div className="showcase-icon"><Code2 size={27} /></div>
-                <h3>Your next idea<br />starts right here.</h3>
-                <p>Explore clear, documented Luau<br />and learn how each script works.</p>
-                <div className="showcase-bottom"><Code2 size={14} /><span>Browse, learn, and create</span><ArrowRight size={13} className="showcase-rating" /></div>
+              <div className="home-upload-cta">
+                <h2>Ready to share something?</h2>
+                <p>Publish your script and add to the library.</p>
+                <a className="home-upload-button" href={session ? '/upload.html' : '/login.html?mode=signup'}><Upload size={15} /> Upload a script <ArrowRight size={14} /></a>
               </div>
-              <div className="floating-chip chip-one"><span className="chip-icon"><Sparkles size={14} /></span><span><b>Readable code</b><small>Built to learn from</small></span><Check size={14} className="chip-check" /></div>
-              <div className="floating-chip chip-two"><span className="mini-code"><Code2 size={14} /></span><span><b>Made by creators</b><small>Shared with care</small></span></div>
-              <div className="showcase-gridlines" />
             </div>
           </div>
           <div className="hero-bottom-line" />
         </section>
 
+        {!explore && <section className="home-highlights" aria-label="Community at a glance">
+          <article className="home-highlight-card"><span className="home-highlight-icon"><UserRound size={20} /></span><span className="home-highlight-copy"><b>Creator community</b><span>Share projects, learn from others, and help each other build.</span></span></article>
+          <article className="home-highlight-card"><span className="home-highlight-icon"><Code2 size={20} /></span><span className="home-highlight-copy"><b>Scripts to explore</b><span>Find resources by game, creator, popularity, and views.</span></span></article>
+          <article className="home-highlight-card"><span className="home-highlight-icon"><Sparkles size={20} /></span><span className="home-highlight-copy"><b>Make it yours</b><span>Give your post a custom cover image and game icon.</span></span></article>
+        </section>}
+
+        {!explore && <div className="home-stats-strip" aria-label="Community statistics">
+          <span className="home-stats-label"><span className="online-dot" /> COMMUNITY STATS</span>
+          <span><b>{communityStats ? communityStats.scripts.toLocaleString() : '—'}</b> public scripts</span>
+          <span><b>{communityStats ? communityStats.members.toLocaleString() : '—'}</b> registered members</span>
+          <span><b>{communityStats ? communityStats.weeklyScripts.toLocaleString() : '—'}</b> added this week</span>
+        </div>}
+
         <div className="page-layout library-only">
           <section className="content" id="scripts">
             <div className="content-heading">
-              <div><div className="section-kicker"><span /> THE SCRIPT LIBRARY</div><h2>Find your next <span>favorite.</span></h2><p>Community-made Roblox Lua scripts. Clear, readable, and ready to explore.</p></div>
+              <div><div className="section-kicker"><span /> {explore ? 'THE FULL LIBRARY' : 'THE SCRIPT LIBRARY'}</div><h2>{explore ? <>Explore <span>scripts.</span></> : <>Find your next <span>favorite.</span></>}</h2><p>{explore ? 'Search the community library, ranked by admin picks and views.' : 'Community-made Roblox Lua scripts. Clear, readable, and ready to explore.'}</p></div>
               <button className="upload-outline" onClick={() => session ? window.location.assign('/upload.html') : setModal('login')}><Upload size={15} /> Share a script</button>
             </div>
             <div className="library-toolbar">
-              <div className="results-count"><span className={isSupabaseConfigured ? 'results-live' : 'results-offline'} /> <b>{filtered.length}</b> public scripts <span className="toolbar-divider">·</span> {isSupabaseConfigured ? 'latest uploads' : 'database not connected'}</div>
+              <div className="results-count"><span className={isSupabaseConfigured ? 'results-live' : 'results-offline'} /> <b>{filtered.length}</b> public scripts <span className="toolbar-divider">·</span> {isSupabaseConfigured ? 'trending and most viewed' : 'database not connected'}</div>
             </div>
             {isLoading
               ? <div className="script-grid">{Array.from({ length: 6 }, (_, index) => <div className="script-skeleton" key={index}><div className="skeleton-art" /><div className="skeleton-line skeleton-title" /><div className="skeleton-line" /><div className="skeleton-line skeleton-short" /></div>)}</div>
               : filtered.length
               ? <div className="script-grid">{filtered.map((script, index) => <Card script={script} index={index} key={script.id} />)}</div>
               : <div className="empty-state"><div>{loadError ? <CircleAlert size={24} /> : isSupabaseConfigured ? <Search size={24} /> : <Code2 size={24} />}</div><h3>{loadError ? 'Scripts could not be loaded' : isSupabaseConfigured ? 'No scripts found' : 'Connect your database'}</h3><p>{loadError || (isSupabaseConfigured ? 'Try another search.' : 'Add Supabase credentials to load real public scripts.')}</p>{isSupabaseConfigured && !loadError && <button onClick={() => setQuery('')}>Clear search</button>}</div>}
-            <div className="catalog-foot"><span>{isSupabaseConfigured ? <>Showing <b>{filtered.length}</b> of {scripts.length} public scripts</> : 'Public scripts load from your Supabase project'}</span><button onClick={() => notify(isSupabaseConfigured ? 'Showing public scripts from Supabase.' : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to connect Supabase.', !isSupabaseConfigured)}>{isSupabaseConfigured ? 'Latest uploads' : 'Setup required'} <Check size={14} /></button></div>
-            <section className="community-banner"><div className="banner-art"><div className="banner-spark spark-a">✳</div><div className="banner-spark spark-b">✦</div><div className="banner-code"><Code2 size={25} /></div><div className="banner-orbit" /></div><div className="banner-copy"><span>MADE BETTER TOGETHER</span><h3>Got something good<br />to share?</h3><p>Help another creator build something great.</p><button onClick={() => session ? window.location.assign('/upload.html') : setModal('signup')}>Share your first script <ArrowRight size={15} /></button></div><div className="banner-stat"><strong><Code2 size={19} /></strong><small>Readable Lua</small><span className="stat-divider" /><strong><ShieldCheck size={18} /></strong><small>Creator community</small></div></section>
+            <div className="catalog-foot"><span>{isSupabaseConfigured ? explore ? <>Showing <b>{filtered.length}</b> of {scripts.length} public scripts</> : <>Showing the top <b>{filtered.length}</b> scripts</> : 'Public scripts load from your Supabase project'}</span>{explore ? <a className="page-secondary-link" href="/index.html">Back home</a> : <a className="page-secondary-link" href="/explore.html">Explore all scripts <ArrowRight size={14} /></a>}</div>
+            {explore && <section className="community-banner"><div className="banner-art"><div className="banner-spark spark-a">✳</div><div className="banner-spark spark-b">✦</div><div className="banner-code"><Code2 size={25} /></div><div className="banner-orbit" /></div><div className="banner-copy"><span>MADE BETTER TOGETHER</span><h3>Got something good<br />to share?</h3><p>Help another creator build something great.</p><button onClick={() => session ? window.location.assign('/upload.html') : setModal('signup')}>Share your first script <ArrowRight size={15} /></button></div><div className="banner-stat"><strong><Code2 size={19} /></strong><small>Roblox Lua</small><span className="stat-divider" /><strong><ShieldCheck size={18} /></strong><small>Creator community</small></div></section>}
           </section>
         </div>
       </main>
@@ -299,7 +350,7 @@ function HomePage() {
           </div>
         </div>
         <div className="footer-links">
-          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/login.html?mode=signup">Community</a></div>
+          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/creators.html">Creators</a></div>
           <div><b>COMMUNITY</b><a href="/index.html">About us</a><a href="/rules.html">Community rules</a></div>
           <div><b>LEGAL</b><a href="/terms.html">Terms of service</a><a href="/privacy.html">Privacy policy</a><a href="/rules.html">Responsible use</a></div>
         </div>
@@ -335,6 +386,9 @@ function HomePage() {
 
 function App() {
   const page = window.location.pathname.split('/').pop()?.toLowerCase()
+  if (page === 'explore.html') return <HomePage explore />
+  if (page === 'creators.html') return <CreatorsPage />
+  if (page === 'dashboard.html') return <DashboardPage />
   if (page === 'login.html') return <LoginPage />
   if (page === 'profile.html') return <ProfilePage />
   if (page === 'admin.html') return <AdminPage />

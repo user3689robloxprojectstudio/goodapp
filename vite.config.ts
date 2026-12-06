@@ -11,6 +11,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html'),
+        explore: resolve(root, 'explore.html'),
+        creators: resolve(root, 'creators.html'),
+        dashboard: resolve(root, 'dashboard.html'),
         login: resolve(root, 'login.html'),
         profile: resolve(root, 'profile.html'),
         admin: resolve(root, 'admin.html'),

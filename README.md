@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Vite serves separate pages at `/index.html`, `/login.html`, `/profile.html`, `/upload.html`, `/script.html?id=<script-id>`, `/admin.html`, `/ban.html`, `/warn.html`, `/lockdown.html`, `/rules.html`, `/terms.html`, and `/privacy.html`. Script detail URLs use a shared HTML entry with a unique script ID; new uploads redirect to their own detail URL. There is no bundled or fabricated script content. Until Supabase is configured, the library shows an empty state and explains what is needed to load real public scripts.
+Vite serves separate pages at `/index.html`, `/explore.html`, `/creators.html`, `/login.html`, `/dashboard.html`, `/profile.html`, `/upload.html`, `/script.html?id=<script-id>`, `/admin.html`, `/ban.html`, `/warn.html`, `/lockdown.html`, `/rules.html`, `/terms.html`, and `/privacy.html`. The home page shows 50 scripts, while Explore searches the larger library, ranked by admin-selected trending status and views. Creators lets users search public profiles and follow or unfollow creators. The signed-in dashboard links to uploads, the admin panel when authorized, profile settings, and account deletion. Script detail URLs use a shared HTML entry with a unique script ID; new uploads redirect to their own detail URL. There is no bundled or fabricated script content. Until Supabase is configured, the library shows an empty state and explains what is needed to load real public scripts.
 
 ## Connect Supabase
 
@@ -22,18 +22,35 @@ If your project already had the earlier schema installed, run [`supabase/upgrade
 
 For an existing project, run [`supabase/upgrade-admin-moderation.sql`](./supabase/upgrade-admin-moderation.sql) in the SQL editor to install moderation fields, private positive messages, warning-removal requests, site lockdown controls, script visibility controls, and RLS protections. New projects get these from `supabase/schema.sql`.
 
+For an existing project, run [`supabase/upgrade-script-discovery.sql`](./supabase/upgrade-script-discovery.sql) to add Roblox game metadata, key-system status, free/paid key labels, and secure script-view counting. Uploads default to “No key”; enable the key-system checkbox to choose free or paid. Admins can promote and demote other users in the dashboard and mark scripts as trending. The paid key label is informational and does not process payments.
+
+For an existing project, run [`supabase/upgrade-script-video.sql`](./supabase/upgrade-script-video.sql) to add optional video links to scripts. Uploads accept YouTube and Vimeo URLs and embed supported videos on the script detail page.
+
+For an existing project, run [`supabase/upgrade-profile-social-links.sql`](./supabase/upgrade-profile-social-links.sql) to add public profile social links and enforce case-insensitive username uniqueness. If the migration reports duplicate usernames (including names that differ only by capitalization), rename those profiles and run it again. Users can add HTTPS links for Discord, YouTube, X, Twitch, Facebook, Instagram, TikTok, and GitHub from dashboard settings.
+
+For an existing project, run [`supabase/upgrade-creator-follows.sql`](./supabase/upgrade-creator-follows.sql) to enable creator follows, follower/following counts, and row-level access policies. New projects get these from `supabase/schema.sql`.
+
+For an existing project, run [`supabase/upgrade-global-announcement.sql`](./supabase/upgrade-global-announcement.sql) to enable the admin-managed site-wide announcement banner. New projects get this from `supabase/schema.sql`.
+
+Deploy the Roblox lookup and account deletion functions from a Supabase CLI session linked to your project:
+
+```powershell
+supabase functions deploy roblox-game
+supabase functions deploy delete-account
+```
+
+The Roblox lookup uses public endpoints; account deletion uses the server-side Supabase service-role key. Neither key is exposed to the browser. Account deletion permanently removes the user's account data and profile-media files.
+
 If the schema has already been created and Supabase reports `permission denied for table ...`, either rerun the full schema or run [`supabase/grant-api-table-permissions.sql`](./supabase/grant-api-table-permissions.sql) in the SQL editor. These grants allow the client API roles to reach the tables; RLS policies continue to control which rows and operations each user can access.
 
 Email confirmations redirect to the current site's `/login.html`. In Supabase Authentication URL Configuration, set the production Site URL and allow the deployed site's `/login.html` redirect URL (and your local development URL if needed).
 
-With valid credentials, the app loads public scripts and enables Supabase email/password authentication, publishing, comments, likes/dislikes, favorites, working-status polls, profile icon/banner uploads, owner-only script deletion, script and comment reports, and role-protected admin pages. Submitted reports appear in the admin dashboard for review. Account bans are enforced by the site session guard and RLS. Admins can send a warning, a private positive message, or both, review warning-removal requests, and enable a custom-message site lockdown; positive messages never appear on profiles. Lockdown blocks non-admin site access while preserving admin access to disable it. No Edge Function or browser service-role key is required. The SQL schema enables RLS and protects moderation fields from client-side changes. After the designated account signs up, run [`supabase/grant-initial-admin.sql`](./supabase/grant-initial-admin.sql) in the Supabase SQL editor to create its profile if needed and grant administrator access. Never expose a service-role key in frontend code or `.env` variables prefixed with `VITE_`.
+With valid credentials, the app loads public scripts and enables Supabase email/password authentication, publishing, comments, likes/dislikes, favorites, working-status polls, profile icon/banner uploads, owner-only script deletion, script and comment reports, and role-protected admin pages. Submitted reports appear in the admin dashboard for review. Account bans are enforced by the site session guard and RLS. Admins can send a warning, a private positive message, or both, review warning-removal requests, and enable a custom-message site lockdown; positive messages never appear on profiles. Lockdown blocks non-admin site access while preserving admin access to disable it. The Roblox game preview and account deletion use Supabase Edge Functions; no browser service-role key is required. The SQL schema enables RLS and protects moderation fields from client-side changes. After the designated account signs up, run [`supabase/grant-initial-admin.sql`](./supabase/grant-initial-admin.sql) in the Supabase SQL editor to create its profile if needed and grant administrator access. Never expose a service-role key in frontend code or `.env` variables prefixed with `VITE_`.
 
 ## Scope and moderation
 
-This project is intended for original, readable Roblox Lua examples and learning resources. It does not provide executor or exploit distribution. Supabase credentials and project configuration are required for script browsing and persistent account and community actions.
-
-Readable code is required: obfuscated, packed, encoded, or intentionally unreadable scripts are not allowed. Site graphics live in `public/assets/`; replace `brand-icon.svg` with your provided brand icon when ready.
+This project is intended for original Roblox Lua examples and learning resources. It does not provide executor or exploit distribution. Supabase credentials and project configuration are required for script browsing and persistent account and community actions. Site graphics live in `public/assets/`; replace `brand-icon.svg` with your provided brand icon when ready.
 
 The SQL schema includes profiles, categories, scripts, likes, working-status feedback, saved scripts, comments, comment likes, reports, and notifications. User-uploaded profile images are restricted by file type, size, bucket, and per-user storage path.
 
-Script uploads can include an optional JPG, PNG, WebP, or GIF cover image up to 5 MB. Images are stored under the uploader's profile-media path and displayed on public library cards.
+Script uploads can include an optional JPG, PNG, WebP, or GIF cover image up to 5 MB. Images are stored under the uploader's profile-media path and displayed on public library cards. Roblox game links are resolved to the experience name, place ID, and game icon during upload.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, LockKeyhole, ShieldAlert, Trash2, UserRound } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, LockKeyhole, Megaphone, ShieldAlert, Trash2, UserRound } from 'lucide-react'
 import { PageFrame } from './pages'
 import { explainSupabaseError, supabase } from './supabase'
 
@@ -327,10 +327,16 @@ export function LockdownPage() {
   const access = useAdminPageAccess()
   const [isLocked, setIsLocked] = useState(false)
   const [message, setMessage] = useState('The site is temporarily unavailable while we perform maintenance.')
+  const [announcementEnabled, setAnnouncementEnabled] = useState(false)
+  const [announcementMessage, setAnnouncementMessage] = useState('')
   const [loadingSettings, setLoadingSettings] = useState(true)
+  const [loadingAnnouncement, setLoadingAnnouncement] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [announcementBusy, setAnnouncementBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
+  const [announcementStatus, setAnnouncementStatus] = useState('')
+  const [announcementError, setAnnouncementError] = useState(false)
 
   useEffect(() => {
     if (!access.authorized || !supabase) return
@@ -346,6 +352,18 @@ export function LockdownPage() {
           setMessage(data.lockdown_message)
         }
         setLoadingSettings(false)
+      })
+    supabase.from('site_settings').select('announcement_enabled,announcement_message').eq('id', 1).maybeSingle()
+      .then(({ data, error: announcementLoadError }) => {
+        if (!active) return
+        if (announcementLoadError) {
+          setAnnouncementError(true)
+          setAnnouncementStatus(explainSupabaseError(announcementLoadError))
+        } else if (data) {
+          setAnnouncementEnabled(data.announcement_enabled)
+          setAnnouncementMessage(data.announcement_message)
+        }
+        setLoadingAnnouncement(false)
       })
     return () => { active = false }
   }, [access.authorized])
@@ -367,6 +385,30 @@ export function LockdownPage() {
     setStatus(isLocked ? 'Lockdown is enabled. Non-admin visitors will see your message.' : 'Lockdown is disabled. The site is open to everyone.')
   }
 
+  const saveAnnouncement = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase) return
+    const trimmedMessage = announcementMessage.trim()
+    if (announcementEnabled && (trimmedMessage.length < 5 || trimmedMessage.length > 280)) {
+      setAnnouncementError(true)
+      setAnnouncementStatus('An enabled announcement must be between 5 and 280 characters.')
+      return
+    }
+    setAnnouncementBusy(true); setAnnouncementStatus(''); setAnnouncementError(false)
+    const { error: saveError } = await supabase.rpc('admin_set_global_announcement', {
+      announcement_active: announcementEnabled,
+      announcement_content: trimmedMessage,
+    })
+    setAnnouncementBusy(false)
+    if (saveError) {
+      setAnnouncementError(true)
+      setAnnouncementStatus(saveError.message)
+      return
+    }
+    setAnnouncementMessage(trimmedMessage)
+    setAnnouncementStatus(announcementEnabled ? 'Announcement saved and visible to all visitors.' : 'Announcement turned off.')
+  }
+
   return (
     <PageFrame current="lockdown">
       <section className="admin-page">
@@ -381,6 +423,16 @@ export function LockdownPage() {
               <label className="lockdown-toggle"><input type="checkbox" checked={isLocked} onChange={(event) => setIsLocked(event.target.checked)} /><span>{isLocked ? 'Lockdown is currently enabled' : 'Enable website lockdown'}</span></label>
               <label>Visitor message<textarea value={message} onChange={(event) => setMessage(event.target.value)} minLength={5} maxLength={2000} required placeholder="Tell visitors why the site is unavailable and when to check back." /></label>
               <button className={isLocked ? 'page-danger-button' : 'page-primary-button'} type="submit" disabled={busy}><Check size={15} />{busy ? 'Saving…' : 'Save lockdown settings'}</button>
+            </form>
+          </section>}
+          {announcementStatus && <ModerationNotice error={announcementError}>{announcementStatus}</ModerationNotice>}
+          {loadingAnnouncement ? <div className="page-loading">Loading announcement settings…</div> : <section className="admin-section lockdown-settings">
+            <div className="admin-section-heading"><div><h2>Global announcement</h2><p>Show a message in a banner at the top of every page until you turn it off.</p></div><Megaphone size={19} /></div>
+            <form className="moderation-form" onSubmit={saveAnnouncement}>
+              <label className="lockdown-toggle"><input type="checkbox" checked={announcementEnabled} onChange={(event) => setAnnouncementEnabled(event.target.checked)} /><span>{announcementEnabled ? 'Announcement is currently visible' : 'Enable global announcement'}</span></label>
+              <label>Announcement message<textarea value={announcementMessage} onChange={(event) => setAnnouncementMessage(event.target.value)} minLength={announcementEnabled ? 5 : undefined} maxLength={280} required={announcementEnabled} placeholder="Write the message visitors should see." /></label>
+              <small className="announcement-character-count">{announcementMessage.length}/280 characters</small>
+              <button className="page-primary-button" type="submit" disabled={announcementBusy}><Check size={15} />{announcementBusy ? 'Saving…' : 'Save announcement'}</button>
             </form>
           </section>}
         </>}

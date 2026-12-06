@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { AlertTriangle, Check, Heart, LockKeyhole } from 'lucide-react'
+import { AlertTriangle, Check, Heart, LockKeyhole, Megaphone } from 'lucide-react'
 import { explainSupabaseError, supabase } from './supabase'
 
 type PendingWarning = { id: string; reason: string; created_at: string }
 type PendingGoodMessage = { id: string; message: string; created_at: string }
 const BAN_REASON_STORAGE_KEY = 'scriptsforexe.ban-reason'
+
+function GlobalAnnouncement({ message, error }: { message: string; error: string }) {
+  if (error) return <div className="global-announcement global-announcement-error" role="alert">{error}</div>
+  if (!message) return null
+  return <div className="global-announcement" role="status" aria-live="polite"><Megaphone size={16} /><span>{message}</span></div>
+}
 
 export default function SiteModerationGuard({ children }: { children: ReactNode }) {
   const [blockedReason, setBlockedReason] = useState('')
@@ -20,6 +26,8 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
   const [acknowledgingGood, setAcknowledgingGood] = useState(false)
   const [lockdownMessage, setLockdownMessage] = useState('')
   const [lockdownError, setLockdownError] = useState('')
+  const [announcementMessage, setAnnouncementMessage] = useState('')
+  const [announcementError, setAnnouncementError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
   const blockedRef = useRef(false)
 
@@ -41,6 +49,16 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
         return
       }
       setLockdownError('')
+      const { data: announcement, error: announcementLoadError } = await client.from('site_settings')
+        .select('announcement_enabled,announcement_message').eq('id', 1).maybeSingle()
+      if (!active || request !== requestId) return
+      if (announcementLoadError) {
+        setAnnouncementMessage('')
+        setAnnouncementError(`Global announcement unavailable: ${explainSupabaseError(announcementLoadError)}`)
+      } else {
+        setAnnouncementError('')
+        setAnnouncementMessage(announcement?.announcement_enabled ? announcement.announcement_message : '')
+      }
       if (!settings?.is_locked || isLoginPage) {
         setLockdownMessage('')
         return
@@ -225,7 +243,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
     return <main className="moderation-block-screen"><div><AlertTriangle size={25} /><h1>Account status unavailable</h1><p>{message}</p><button className="page-primary-button" onClick={() => { setAccessError(''); setLockdownError(''); setRetryKey((key) => key + 1) }}>Retry check</button></div></main>
   }
   if (lockdownMessage) {
-    return <main className="site-lockdown-screen"><section><LockKeyhole size={28} /><span>SCRIPTSFOREXE.NET</span><h1>Temporarily unavailable</h1><p>{lockdownMessage}</p><small>The site team is working to restore access.</small><a className="page-secondary-link" href="/login.html">Administrator sign in</a></section></main>
+    return <><GlobalAnnouncement message={announcementMessage} error={announcementError} /><main className="site-lockdown-screen"><section><LockKeyhole size={28} /><span>SCRIPTSFOREXE.NET</span><h1>Temporarily unavailable</h1><p>{lockdownMessage}</p><small>The site team is working to restore access.</small><a className="page-secondary-link" href="/login.html">Administrator sign in</a></section></main></>
   }
   if (blockedReason && !isLoginPage) {
     return <main className="moderation-block-screen"><div><LockKeyhole size={25} /><h1>Account access blocked</h1><p>{blockedReason}</p><p>Contact the site administrators if you believe this is a mistake.</p><a className="page-primary-link" href="/login.html">Go to sign in</a></div></main>
@@ -233,6 +251,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
 
   return (
     <>
+      <GlobalAnnouncement message={announcementMessage} error={announcementError} />
       {isLoginPage && (blockedReason || savedBanReason) && (
         <div className="moderation-login-notice moderation-ban-notice">
           <LockKeyhole size={15} />
