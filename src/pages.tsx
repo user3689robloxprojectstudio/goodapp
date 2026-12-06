@@ -112,7 +112,7 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
           <a href="/index.html">Discover</a>
           <a href="/creators.html" className={current === 'creators' ? 'current' : ''}>Creators</a>
           <a href="/upload.html" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
-          <a href={signedIn ? '/dashboard.html' : '/profile.html'} className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>{signedIn ? 'Dashboard' : 'Profile'}</a>
+          {authReady && signedIn && <a href="/dashboard.html" className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>Dashboard</a>}
           <a href="/rules.html" className={current === 'rules' ? 'current' : ''}>Rules</a>
           {isAdmin && <><a href="/admin.html" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown.html" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
         </nav>

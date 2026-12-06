@@ -267,7 +267,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
             }}>{item}</button>
           )}
           <a className="nav-link page-nav-link" href="/rules.html">Rules</a>
-          <a className="nav-link page-nav-link" href="/profile.html">Profile</a>
+          {session && <a className="nav-link page-nav-link" href="/profile.html">Profile</a>}
           {isAdmin && <a className="nav-link page-nav-link" href="/admin.html">Admin</a>}
         </nav>
         <div className="top-actions">
