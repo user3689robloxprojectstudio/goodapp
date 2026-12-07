@@ -343,8 +343,6 @@ create policy "Public scripts are readable" on public.scripts for select
   using (public.is_admin() or (not public.site_is_locked() and ((visibility = 'public' and moderation_status = 'active') or author_id = auth.uid())));
 
 drop policy if exists "Users create own scripts" on public.scripts;
-create policy "Users create own scripts" on public.scripts for insert
-  with check (author_id = auth.uid() and public.can_post());
 drop policy if exists "Users update own scripts" on public.scripts;
 create policy "Users update own scripts" on public.scripts for update
   using ((author_id = auth.uid() and public.can_post()) or public.is_admin())

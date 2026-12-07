@@ -7,6 +7,7 @@ import {
 import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 
 type SessionInfo = { id: string; email?: string }
 const socialPlatforms = [
@@ -199,6 +200,8 @@ export function LoginPage() {
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaKey, setCaptchaKey] = useState(0)
 
   useEffect(() => {
     if (!supabase) return
@@ -218,6 +221,16 @@ export function LoginPage() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase) return
+    if (!turnstileSiteKey) {
+      setError(true)
+      setStatus('Cloudflare Turnstile is not configured. Please contact the site administrator.')
+      return
+    }
+    if (!captchaToken) {
+      setError(true)
+      setStatus('Complete the Cloudflare security check before continuing.')
+      return
+    }
     setBusy(true)
     setError(false)
     setStatus('')
@@ -242,17 +255,30 @@ export function LoginPage() {
         return
       }
     }
-    const result = mode === 'signup'
-      ? await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { username },
-          emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
-        },
-      })
-      : await supabase.auth.signInWithPassword({ email, password })
+    let result
+    try {
+      result = mode === 'signup'
+        ? await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { username },
+            emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
+            captchaToken,
+          },
+        })
+        : await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
+    } catch (authError) {
+      setBusy(false)
+      setCaptchaToken(null)
+      setCaptchaKey((key) => key + 1)
+      setError(true)
+      setStatus(authError instanceof Error ? authError.message : 'Authentication request failed.')
+      return
+    }
     setBusy(false)
+    setCaptchaToken(null)
+    setCaptchaKey((key) => key + 1)
     if (result.error) {
       setError(true)
       setStatus(result.error.message)
@@ -285,11 +311,12 @@ export function LoginPage() {
             {mode === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} autoComplete="username" placeholder="Your creator name" /></label>}
             <label>Email address<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
             <label>Password<input name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters" /></label>
-            <button className="page-primary-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'} <ArrowRight size={16} /></button>
+            <TurnstileWidget key={captchaKey} onTokenChange={setCaptchaToken} />
+            <button className="page-primary-button" type="submit" disabled={busy || !turnstileSiteKey || !captchaToken}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'} <ArrowRight size={16} /></button>
           </form>
         )}
         {status && <Notice error={error}>{status}</Notice>}
-        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login' : '/login?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
+        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setCaptchaToken(null); setCaptchaKey((key) => key + 1); setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login' : '/login?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
         <p className="auth-page-legal">By continuing, you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
       </section>
     </PageFrame>

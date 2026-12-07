@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 
 type SessionInfo = { id: string; email?: string }
 type Category = { id: string; name: string }
@@ -70,6 +71,8 @@ export function UploadPage() {
   const [postingRestriction, setPostingRestriction] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaKey, setCaptchaKey] = useState(0)
 
   useEffect(() => {
     if (!thumbnailFile) {
@@ -136,6 +139,13 @@ export function UploadPage() {
       setStatus('Supabase is not configured.')
       return
     }
+    if (!turnstileSiteKey || !captchaToken) {
+      setError(true)
+      setStatus(!turnstileSiteKey
+        ? 'Cloudflare Turnstile is not configured. Please contact the site administrator.'
+        : 'Complete the Cloudflare security check before publishing.')
+      return
+    }
     const form = new FormData(event.currentTarget)
     const title = String(form.get('title') ?? '').trim()
     const hasKeySystem = form.get('has_key_system') === 'on'
@@ -172,24 +182,28 @@ export function UploadPage() {
       thumbnailUrl = upload.url
       uploadedThumbnailPath = upload.path
     }
-    const { error: insertError } = await supabase.from('scripts').insert({
-      id,
-      author_id: session.id,
-      title,
-      game_name: gameDetails.name,
-      game_id: gameDetails.id,
-      game_url: gameDetails.url,
-      game_icon_url: gameDetails.icon,
-      has_key_system: hasKeySystem,
-      key_type: keyType,
-      description,
-      source_code: sourceCode,
-      category_id: categoryId,
-      visibility,
-      thumbnail_url: thumbnailUrl,
-      video_url: videoUrl || null,
+    const { data: publishResult, error: insertError } = await supabase.functions.invoke('publish-script', {
+      body: {
+        captchaToken,
+        id,
+        title,
+        game_name: gameDetails.name,
+        game_id: gameDetails.id,
+        game_url: gameDetails.url,
+        game_icon_url: gameDetails.icon,
+        has_key_system: hasKeySystem,
+        key_type: keyType,
+        description,
+        source_code: sourceCode,
+        category_id: categoryId,
+        visibility,
+        thumbnail_url: thumbnailUrl,
+        video_url: videoUrl || null,
+      },
     })
     setSubmitting(false)
+    setCaptchaToken(null)
+    setCaptchaKey((key) => key + 1)
     if (insertError) {
       setError(true)
       if (uploadedThumbnailPath) {
@@ -202,7 +216,12 @@ export function UploadPage() {
       }
       return
     }
-    window.location.assign(`/script?id=${encodeURIComponent(id)}`)
+    if (!publishResult || typeof publishResult.id !== 'string') {
+      setError(true)
+      setStatus('The publish request returned an invalid response. Please refresh and check whether your script was published.')
+      return
+    }
+    window.location.assign(`/script?id=${encodeURIComponent(publishResult.id)}`)
   }
 
   const resolveGame = async () => {
@@ -318,7 +337,8 @@ export function UploadPage() {
                   <label>Source code<textarea className="upload-luau-editor" name="source_code" required maxLength={50000} spellCheck={false} placeholder="-- Paste your original Luau code here" /></label>
                 </div>
                 {status && <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{status}</div>}
-                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
+                <TurnstileWidget key={captchaKey} onTokenChange={setCaptchaToken} />
+                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length || !turnstileSiteKey || !captchaToken}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
               </form>}
       </section>
     </PageFrame>

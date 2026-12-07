@@ -44,13 +44,13 @@ export default function LegalContent({ document }: { document: LegalDocument }) 
       )}
       {document === 'privacy' && (
         <>
-          <p>This policy explains what information ScriptsForExe.net handles when you use the Service. We do not sell personal information or use it for third-party advertising.</p>
+          <p>This policy explains what information ScriptsForExe.net handles when you use the Service. We do not sell personal information. The Service uses third-party advertising, which may use cookies and similar technologies as described below.</p>
           <h3>Information you provide</h3>
           <p>If you create an account, the configured authentication provider processes your email address and sign-in credentials. Profile details, scripts, comments, likes, saved items, and reports are stored when you choose to submit them.</p>
           <h3>How information is used</h3>
           <p>Information is used to provide accounts and community features, display public content, protect the Service, respond to support requests, and review reports. Private scripts and account-only collections are subject to the access controls described in the Service.</p>
           <h3>Service providers and retention</h3>
-          <p>The Service uses Supabase for authentication and database hosting when configured by the operator. The site also requests fonts from Google Fonts; your browser connects directly to Google to retrieve those font files and sends standard connection metadata. These providers process requests under their own privacy practices. Content is retained while needed to provide the Service, meet legal obligations, and resolve disputes; you can permanently delete your account and associated content from Dashboard settings.</p>
+          <p>The Service uses Supabase for authentication and database hosting when configured by the operator. The site also requests fonts from Google Fonts and uses Google AdSense to display ads on content pages. Google may use cookies or similar technologies and process information such as your IP address, device or browser details, and interactions with ads to serve, personalize, and measure advertising, subject to your consent and settings. Learn more in <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noreferrer">Google's advertising privacy information</a> and manage ad personalization at <a href="https://adssettings.google.com" target="_blank" rel="noreferrer">Google Ad Settings</a>. These providers process requests under their own privacy practices. Content is retained while needed to provide the Service, meet legal obligations, and resolve disputes; you can permanently delete your account and associated content from Dashboard settings.</p>
           <h3>Security and your choices</h3>
           <p>We use access controls, including database row-level security, but no online service can guarantee absolute security. You can choose what public profile information and content to submit. Do not include sensitive personal information in public posts or scripts.</p>
           <h3>Children and contact</h3>

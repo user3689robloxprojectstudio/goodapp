@@ -15,7 +15,7 @@ Vite serves clean routes at `/` (or `/home`), `/explore`, `/creators`, `/login`,
 
 1. Create a Supabase project.
 2. Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL editor. It is safe to rerun to reapply policies and API-role grants.
-3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY`.
 4. Restart the Vite server.
 
 If your project already had the earlier schema installed, run [`supabase/upgrade-community-features.sql`](./supabase/upgrade-community-features.sql) in the SQL editor to add the profile banner column, feedback table, and profile image bucket/policies without rebuilding existing tables.
@@ -39,13 +39,26 @@ Deploy the Roblox lookup and account deletion functions from a Supabase CLI sess
 ```powershell
 supabase functions deploy roblox-game
 supabase functions deploy delete-account
+supabase functions deploy publish-script
 ```
 
 The Roblox lookup uses public endpoints; account deletion uses the server-side Supabase service-role key. Neither key is exposed to the browser. Account deletion permanently removes the user's account data and profile-media files.
 
+Create a Cloudflare Turnstile widget for the site's hostnames and configure its site key in `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY`. In Supabase Authentication's CAPTCHA settings, select Cloudflare Turnstile and configure the same site key and secret key to protect login and signup. Add the Turnstile secret to the linked Supabase project for server-side script-publish verification:
+
+```powershell
+supabase secrets set TURNSTILE_SECRET_KEY=<your-turnstile-secret-key>
+```
+
+For existing projects, run [`supabase/upgrade-cloudflare-turnstile.sql`](./supabase/upgrade-cloudflare-turnstile.sql) after deploying `publish-script`. It removes direct script-insert access so publishing must pass server-side Turnstile verification; `publish-script` also checks the user's session and posting eligibility. New projects likewise omit the direct-insert policy in `supabase/schema.sql`. Turnstile is required for login, signup, and script publishing; ordinary site startup is not challenged.
+
 If the schema has already been created and Supabase reports `permission denied for table ...`, either rerun the full schema or run [`supabase/grant-api-table-permissions.sql`](./supabase/grant-api-table-permissions.sql) in the SQL editor. These grants allow the client API roles to reach the tables; RLS policies continue to control which rows and operations each user can access.
 
 Email confirmations redirect to the current site's `/login`. In Supabase Authentication URL Configuration, set the production Site URL and allow the deployed site's `/login` redirect URL (and your local development URL if needed).
+
+## Google AdSense
+
+The AdSense Auto ads loader is added to the Home, Explore, Creators, and script-detail pages; account, upload, admin, and legal pages are excluded. Enable Auto ads and complete site approval in AdSense before expecting ads to appear. The `public/ads.txt` file declares the publisher relationship; deploy it so it is available at `/ads.txt`. Configure Google's consent messaging or another Google-certified CMP for visitors in the EEA, UK, or Switzerland as required by AdSense.
 
 With valid credentials, the app loads public scripts and enables Supabase email/password authentication, publishing, comments, likes/dislikes, favorites, working-status polls, profile icon/banner uploads, owner-only script deletion, script and comment reports, and role-protected admin pages. Submitted reports appear in the admin dashboard for review. Account bans are enforced by the site session guard and RLS. Admins can send a warning, a private positive message, or both, review warning-removal requests, and enable a custom-message site lockdown; positive messages never appear on profiles. Lockdown blocks non-admin site access while preserving admin access to disable it. The Roblox game preview and account deletion use Supabase Edge Functions; no browser service-role key is required. The SQL schema enables RLS and protects moderation fields from client-side changes. After the designated account signs up, run [`supabase/grant-initial-admin.sql`](./supabase/grant-initial-admin.sql) in the Supabase SQL editor to create its profile if needed and grant administrator access. Never expose a service-role key in frontend code or `.env` variables prefixed with `VITE_`.
 

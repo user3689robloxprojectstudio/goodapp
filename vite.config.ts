@@ -4,9 +4,22 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
+const adsenseContentPages = new Set(['/index.html', '/explore.html', '/creators.html', '/script.html'])
+const adsensePublisherId = 'ca-pub-8420145693292318'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'adsense-auto-ads',
+      transformIndexHtml(html, context) {
+        const page = context.path.split('?')[0]
+        if (!adsenseContentPages.has(page)) return html
+        const tag = `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsensePublisherId}" crossorigin="anonymous"></script>`
+        return html.replace('</head>', `  ${tag}\n</head>`)
+      },
+    },
+  ],
   build: {
     rollupOptions: {
       input: {

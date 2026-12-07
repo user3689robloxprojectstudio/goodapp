@@ -9,6 +9,7 @@ import { AdminPage, CompletedPage, DashboardPage, LegalPage, LoginPage, PageFram
 import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 
 type Script = {
   id: string
@@ -52,7 +53,14 @@ function HomePage({ explore = false }: { explore?: boolean }) {
   const [liked, setLiked] = useState<string[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [mobileMenu, setMobileMenu] = useState(false)
-  const setModal = (value: 'login' | 'signup' | null) => setModalState(value)
+  const [authCaptchaToken, setAuthCaptchaToken] = useState<string | null>(null)
+  const [authCaptchaKey, setAuthCaptchaKey] = useState(0)
+  const [authBusy, setAuthBusy] = useState(false)
+  const setModal = (value: 'login' | 'signup' | null) => {
+    setModalState(value)
+    setAuthCaptchaToken(null)
+    setAuthCaptchaKey((key) => key + 1)
+  }
 
   useEffect(() => {
     if (!supabase) return
@@ -212,23 +220,38 @@ function HomePage({ explore = false }: { explore?: boolean }) {
   const handleAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase) return notify('Configure Supabase in .env to enable accounts.', true)
+    if (!turnstileSiteKey) return notify('Cloudflare Turnstile is not configured. Please contact the site administrator.', true)
+    if (!authCaptchaToken) return notify('Complete the Cloudflare security check before continuing.', true)
     const form = new FormData(event.currentTarget)
     const email = String(form.get('email') ?? '')
     const password = String(form.get('password') ?? '')
     const username = String(form.get('username') ?? '')
-    const result = modal === 'signup'
-      ? await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { username },
-          emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
-        },
-      })
-      : await supabase.auth.signInWithPassword({ email, password })
-    if (result.error) return notify(result.error.message, true)
-    setModal(null)
-    notify(modal === 'signup' ? 'Check your email to confirm your new account.' : 'Welcome back.')
+    setAuthBusy(true)
+    try {
+      const result = modal === 'signup'
+        ? await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { username },
+            emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
+            captchaToken: authCaptchaToken,
+          },
+        })
+        : await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: authCaptchaToken } })
+      if (result.error) {
+        notify(result.error.message, true)
+        return
+      }
+      setModal(null)
+      notify(modal === 'signup' ? 'Check your email to confirm your new account.' : 'Welcome back.')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Authentication request failed.', true)
+    } finally {
+      setAuthBusy(false)
+      setAuthCaptchaToken(null)
+      setAuthCaptchaKey((key) => key + 1)
+    }
   }
   const Card = ({ script, index }: { script: Script; index: number }) => (
     <article className={`script-card accent-${script.accent}`} style={{ animationDelay: `${index * 45}ms` }}>
@@ -371,7 +394,8 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               {modal === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} placeholder="your_creator_name" /></label>}
               <label>Email address<input name="email" type="email" required placeholder="you@example.com" /></label>
               <label>Password<input name="password" type="password" required minLength={8} placeholder="At least 8 characters" /></label>
-              <button className="primary-action form-submit" type="submit"><LogIn size={15} /> {modal === 'signup' ? 'Create account' : 'Log in'}</button>
+              <TurnstileWidget key={authCaptchaKey} onTokenChange={setAuthCaptchaToken} />
+              <button className="primary-action form-submit" type="submit" disabled={authBusy || !turnstileSiteKey || !authCaptchaToken}><LogIn size={15} /> {authBusy ? 'Please wait…' : modal === 'signup' ? 'Create account' : 'Log in'}</button>
             </form>
             <p className="auth-switch">{modal === 'signup' ? 'Already have an account?' : 'New around here?'} <button onClick={() => setModal(modal === 'signup' ? 'login' : 'signup')}>{modal === 'signup' ? 'Log in' : 'Create an account'}</button></p>
             <p className="config-hint">{isSupabaseConfigured ? 'Secure sign-in powered by Supabase.' : 'Accounts activate after connecting your Supabase project.'}</p>
