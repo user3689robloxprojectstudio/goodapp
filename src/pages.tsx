@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Check, Code2, FileText, ImagePlus,
-  LayoutDashboard, LockKeyhole, LogIn, LogOut, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
+  LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
 } from 'lucide-react'
 import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
@@ -1167,6 +1167,12 @@ export function AdminPage() {
   const [scripts, setScripts] = useState<AdminScript[]>([])
   const [reports, setReports] = useState<AdminReport[]>([])
   const [counts, setCounts] = useState({ users: 0, scripts: 0, views: 0, reports: 0 })
+  const [emailRecipientId, setEmailRecipientId] = useState('')
+  const [emailSubject, setEmailSubject] = useState('')
+  const [emailText, setEmailText] = useState('')
+  const [sendingEmail, setSendingEmail] = useState(false)
+  const [emailStatus, setEmailStatus] = useState('')
+  const [emailError, setEmailError] = useState(false)
 
   const loadDashboard = async () => {
     if (!supabase) return
@@ -1306,6 +1312,43 @@ export function AdminPage() {
     await mutate(() => supabase!.from('reports').update({ status: 'reviewed' }).eq('id', report.id), 'Report marked reviewed.')
   }
 
+  const sendAdminEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !emailRecipientId) return
+    setSendingEmail(true)
+    setEmailStatus('')
+    setEmailError(false)
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('admin-send-email', {
+        body: { recipientUserId: emailRecipientId, subject: emailSubject.trim(), text: emailText.trim() },
+      })
+      if (invokeError) {
+        let message = invokeError.message
+        if ('context' in invokeError && invokeError.context instanceof Response) {
+          const responseBody = await invokeError.context.json() as { error?: string }
+          if (responseBody.error) message = responseBody.error
+        }
+        setEmailError(true)
+        setEmailStatus(message)
+        return
+      }
+      if (data?.error) {
+        setEmailError(true)
+        setEmailStatus(data.error)
+        return
+      }
+      const recipient = users.find((user) => user.id === emailRecipientId)
+      setEmailStatus(`Email sent to ${recipient?.username ?? 'the selected user'}.`)
+      setEmailSubject('')
+      setEmailText('')
+    } catch (sendError) {
+      setEmailError(true)
+      setEmailStatus(sendError instanceof Error ? sendError.message : 'Email could not be sent.')
+    } finally {
+      setSendingEmail(false)
+    }
+  }
+
   return (
     <PageFrame current="admin">
       <section className="admin-page">
@@ -1329,6 +1372,21 @@ export function AdminPage() {
                   <section className="admin-section"><div className="admin-section-heading"><div><h2>Scripts</h2><p>Choose trending scripts, hide, or remove scripts and thumbnails.</p></div><Code2 size={19} /></div>
                     {scripts.map((script) => <article className="admin-table-row" key={script.id}><div><b>{script.title}</b><small>{script.game_name} · {Number(script.views).toLocaleString()} views · {new Date(script.created_at).toLocaleDateString()} · {script.moderation_status === 'banned' ? 'Hidden' : 'Public status'}</small></div><div className="admin-row-actions"><button className="page-secondary-button" onClick={() => setFeatured(script)}>{script.featured ? 'Remove trending' : 'Make trending'}</button><button className="page-secondary-button" onClick={() => setScriptModeration(script)}>{script.moderation_status === 'banned' ? 'Restore' : 'Hide'}</button>{script.thumbnail_url && <button className="page-secondary-button" onClick={() => removeScriptThumbnail(script)}>Remove thumbnail</button>}<button className="page-danger-button" onClick={() => deleteScript(script)}><X size={14} /> Delete</button></div></article>)}
                     {!scripts.length && <div className="admin-empty">No scripts have been published.</div>}
+                  </section>
+                  <section className="admin-section">
+                    <div className="admin-section-heading"><div><h2>Send an email</h2><p>Send a private email to one recently registered account.</p></div><Mail size={19} /></div>
+                    <form className="moderation-form admin-email-form" onSubmit={sendAdminEmail}>
+                      <label>Recipient account
+                        <select value={emailRecipientId} onChange={(event) => setEmailRecipientId(event.target.value)} required>
+                          <option value="">Choose a user</option>
+                          {users.map((user) => <option value={user.id} key={user.id}>{user.username}{user.role === 'admin' ? ' (admin)' : ''}</option>)}
+                        </select>
+                      </label>
+                      <label>Subject<input value={emailSubject} onChange={(event) => setEmailSubject(event.target.value)} required maxLength={160} /></label>
+                      <label>Message<textarea value={emailText} onChange={(event) => setEmailText(event.target.value)} required maxLength={10000} placeholder="Write your message…" /></label>
+                      <button className="page-primary-button" type="submit" disabled={sendingEmail || !users.length}><Mail size={15} /> {sendingEmail ? 'Sending…' : 'Send email'}</button>
+                    </form>
+                    {emailStatus && <Notice error={emailError}>{emailStatus}</Notice>}
                   </section>
                   <section className="admin-section"><div className="admin-section-heading"><div><h2>Users</h2><p>Recent registered creator accounts. Manage administrator access, bans, warnings, posting locks, verification, and profile images.</p></div><UserRound size={19} /></div>
                     <div className="admin-row-actions admin-management-links"><a className="page-secondary-link" href="/ban">Manage bans</a><a className="page-secondary-link" href="/warn">Send a warning</a><a className="page-secondary-link" href="/lockdown">Website lockdown</a></div>

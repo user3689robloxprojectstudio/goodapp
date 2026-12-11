@@ -803,9 +803,9 @@ a { color: inherit; text-decoration: none; }
 .admin-user-row { align-items: flex-start; }
 .moderation-form { display: grid; gap: 14px; max-width: 650px; }
 .moderation-form label { display: grid; gap: 7px; color: #c9c4d0; font-size: 12px; }
-.moderation-form select, .moderation-form textarea { width: 100%; padding: 11px 12px; border: 1px solid #302d38; border-radius: 7px; outline: 0; background: #0c0c10; color: #e7e3ed; font: inherit; }
+.moderation-form select, .moderation-form input, .moderation-form textarea { width: 100%; min-height: 42px; padding: 11px 12px; border: 1px solid #302d38; border-radius: 7px; outline: 0; background: #0c0c10; color: #e7e3ed; font: inherit; }
 .moderation-form textarea { min-height: 100px; resize: vertical; }
-.moderation-form select:focus, .moderation-form textarea:focus { border-color: #9e82e8; }
+.moderation-form select:focus, .moderation-form input:focus, .moderation-form textarea:focus { border-color: #9e82e8; }
 .moderation-form .page-primary-button, .moderation-form .page-danger-button { justify-self: start; }
 .profile-warnings { display: grid; gap: 10px; margin: 22px 0; padding: 20px; border: 1px solid #76552d; border-radius: 10px; background: #1c1711; }
 .profile-warnings h2 { margin: 0 0 3px; color: #f0dfc7; font: 600 18px "Space Grotesk", sans-serif; }

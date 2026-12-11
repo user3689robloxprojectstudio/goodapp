@@ -34,15 +34,17 @@ For an existing project, run [`supabase/upgrade-creator-follows.sql`](./supabase
 
 For an existing project, run [`supabase/upgrade-global-announcement.sql`](./supabase/upgrade-global-announcement.sql) to enable the admin-managed site-wide announcement banner. New projects get this from `supabase/schema.sql`.
 
-Deploy the Roblox lookup and account deletion functions from a Supabase CLI session linked to your project:
+Deploy the Edge Functions from a Supabase CLI session linked to your project:
 
 ```powershell
 supabase functions deploy roblox-game
 supabase functions deploy delete-account
 supabase functions deploy publish-script
+supabase functions deploy admin-send-email
+supabase secrets set RESEND_API_KEY=<your-resend-api-key>
 ```
 
-The Roblox lookup uses public endpoints; account deletion uses the server-side Supabase service-role key. Neither key is exposed to the browser. Account deletion permanently removes the user's account data and profile-media files.
+The Roblox lookup uses public endpoints; account deletion and admin email use server-side credentials only. The admin dashboard can send a plain-text email to one of the 50 most recently registered accounts at a time; the Edge Function verifies the caller's admin role, retrieves the recipient's auth email, and sends from `no-reply@scriptsforexe.net` through Resend. Set `RESEND_API_KEY` as a Supabase Edge Function secret; never expose it or the Supabase service-role key in browser code or `VITE_` variables. Account deletion permanently removes the user's account data and profile-media files.
 
 Create a Cloudflare Turnstile widget for the site's hostnames and configure its site key in `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY`. In Supabase Authentication's CAPTCHA settings, select Cloudflare Turnstile and configure the same site key and secret key to protect login and signup. Add the Turnstile secret to the linked Supabase project for server-side script-publish verification:
 
