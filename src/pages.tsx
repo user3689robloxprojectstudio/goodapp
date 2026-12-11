@@ -252,7 +252,9 @@ export function LoginPage() {
         setCaptchaKey((key) => key + 1)
         if (resetError) {
           setError(true)
-          setStatus(resetError.message)
+          setStatus(resetError.status === 500
+            ? 'Supabase Auth returned HTTP 500 while sending the recovery email. Check your SMTP/email provider settings and Supabase Authentication logs.'
+            : resetError.message)
           return
         }
         setStatus('If an account exists for that email, a password reset link will be sent.')
