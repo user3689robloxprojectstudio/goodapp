@@ -39,9 +39,10 @@ Deno.serve(async (request: Request) => {
   if (!text || text.length > 10000) return jsonResponse({ error: 'The message must be between 1 and 10,000 characters.' }, 400)
 
   const projectUrl = Deno.env.get('SUPABASE_URL')
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const resendApiKey = Deno.env.get('RESEND_API_KEY')
-  if (!projectUrl || !serviceRoleKey || !resendApiKey) {
+  if (!projectUrl || !anonKey || !serviceRoleKey || !resendApiKey) {
     return jsonResponse({ error: 'Admin email is not configured on the server. Set RESEND_API_KEY and deploy this function.' }, 500)
   }
 
@@ -52,10 +53,13 @@ Deno.serve(async (request: Request) => {
   const { data: callerData, error: authError } = await admin.auth.getUser(accessToken)
   if (authError || !callerData.user) return jsonResponse({ error: 'Your session is invalid. Sign in again and retry.' }, 401)
 
-  const { data: callerProfile, error: roleError } = await admin.from('profiles')
-    .select('role').eq('id', callerData.user.id).maybeSingle()
+  const callerClient = createClient(projectUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+  })
+  const { data: isAdmin, error: roleError } = await callerClient.rpc('is_admin')
   if (roleError) return jsonResponse({ error: `Could not verify administrator access: ${roleError.message}` }, 500)
-  if (callerProfile?.role !== 'admin') return jsonResponse({ error: 'Administrator access is required to send email.' }, 403)
+  if (!isAdmin) return jsonResponse({ error: 'Administrator access is required to send email.' }, 403)
 
   const { data: recipientData, error: recipientError } = await admin.auth.admin.getUserById(recipientUserId)
   if (recipientError) return jsonResponse({ error: `Could not load the recipient account: ${recipientError.message}` }, 500)
