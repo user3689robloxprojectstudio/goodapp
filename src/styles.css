@@ -699,6 +699,9 @@ a { color: inherit; text-decoration: none; }
 .page-notice-error { border-color: #63353c; background: #251619; color: #efb6ba; }
 .auth-page-switch { margin: 21px 0 0; color: #a09ba7; text-align: center; font-size: 12px; }
 .auth-page-switch button { padding: 0; border: 0; background: none; color: #c6b0ff; font-size: inherit; }
+.auth-forgot-link { justify-self: end; padding: 0; border: 0; background: none; color: #b9a2f5; font-size: 11px; cursor: pointer; }
+.auth-forgot-link:hover, .dialog-forgot-link:hover { color: #d2c2ff; }
+.dialog-forgot-link { align-self: flex-end; color: #b9a2f5; font-size: 9px; }
 .auth-page-legal { margin: 19px 0 0; color: #77727f; text-align: center; font-size: 10px; line-height: 1.6; }
 .auth-page-legal a { color: #b9a2f5; }
 .page-session { display: grid; gap: 12px; }
@@ -1066,6 +1069,11 @@ a { color: inherit; text-decoration: none; }
 .dashboard-settings > header h2, .dashboard-danger-zone h2 { margin: 0; color: #eeeaf5; font: 600 18px "Space Grotesk", sans-serif; }
 .dashboard-settings > header p, .dashboard-danger-zone p { margin: 5px 0 0; color: #8d8994; font-size: 11px; line-height: 1.55; }
 .dashboard-settings-form { margin: 16px 0 0; padding: 0; border: 0; background: transparent; }
+.dashboard-account-settings { margin-top: 28px; padding-top: 22px; border-top: 1px solid #2b2933; }
+.dashboard-account-settings > header h3 { margin: 0; color: #eeeaf5; font: 600 15px "Space Grotesk", sans-serif; }
+.dashboard-account-settings > header p, .dashboard-current-email { margin: 5px 0 0; color: #8d8994; font-size: 11px; line-height: 1.55; }
+.dashboard-current-email strong { color: #c5c1cb; font-weight: 500; }
+.dashboard-account-settings .page-secondary-button { justify-self: start; }
 .dashboard-danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 19px; border-color: #633b43; background: #171113; }
 .dashboard-danger-zone h2 { color: #f0b2b6; font-size: 15px; }
 .dashboard-danger-zone p { max-width: 460px; }

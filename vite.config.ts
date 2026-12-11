@@ -26,6 +26,7 @@ export default defineConfig({
         main: resolve(root, 'index.html'),
         notFound: resolve(root, '404.html'),
         completed: resolve(root, 'completed.html'),
+        resetPassword: resolve(root, 'reset-password.html'),
         explore: resolve(root, 'explore.html'),
         creators: resolve(root, 'creators.html'),
         dashboard: resolve(root, 'dashboard.html'),

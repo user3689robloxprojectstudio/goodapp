@@ -195,7 +195,10 @@ export async function uploadProfileImage(file: File, userId: string, kind: 'avat
 }
 
 export function LoginPage() {
-  const [mode, setMode] = useState<'login' | 'signup'>(new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login')
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(() => {
+    const requestedMode = new URLSearchParams(window.location.search).get('mode')
+    return requestedMode === 'signup' || requestedMode === 'forgot' ? requestedMode : 'login'
+  })
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
@@ -238,6 +241,30 @@ export function LoginPage() {
     const email = String(form.get('email') ?? '').trim()
     const password = String(form.get('password') ?? '')
     const username = String(form.get('username') ?? '').trim()
+    if (mode === 'forgot') {
+      try {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: new URL('/reset-password', window.location.origin).toString(),
+          captchaToken,
+        })
+        setBusy(false)
+        setCaptchaToken(null)
+        setCaptchaKey((key) => key + 1)
+        if (resetError) {
+          setError(true)
+          setStatus(resetError.message)
+          return
+        }
+        setStatus('If an account exists for that email, a password reset link will be sent.')
+      } catch (authError) {
+        setBusy(false)
+        setCaptchaToken(null)
+        setCaptchaKey((key) => key + 1)
+        setError(true)
+        setStatus(authError instanceof Error ? authError.message : 'Password reset request failed.')
+      }
+      return
+    }
     if (mode === 'signup') {
       const usernamePattern = username.replace(/[\\%_]/g, '\\$&')
       const { data: existingProfile, error: usernameError } = await supabase
@@ -292,8 +319,8 @@ export function LoginPage() {
       <section className="auth-page-card">
         <div className="auth-page-emblem"><LockKeyhole size={23} /></div>
         <div className="standalone-eyebrow">YOUR CREATOR ACCOUNT</div>
-        <h1>{mode === 'signup' ? 'Join the community.' : 'Welcome back.'}</h1>
-        <p className="standalone-intro">{mode === 'signup' ? 'Create an account to publish and save scripts.' : 'Log in to continue to your creator account.'}</p>
+        <h1>{mode === 'signup' ? 'Join the community.' : mode === 'forgot' ? 'Reset your password.' : 'Welcome back.'}</h1>
+        <p className="standalone-intro">{mode === 'signup' ? 'Create an account to publish and save scripts.' : mode === 'forgot' ? 'Enter your email and we’ll send you a secure password reset link.' : 'Log in to continue to your creator account.'}</p>
         {session ? (
           <div className="page-session">
             <Notice>You are signed in to your creator account.</Notice>
@@ -310,14 +337,115 @@ export function LoginPage() {
           <form className="standalone-form" onSubmit={submit}>
             {mode === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} autoComplete="username" placeholder="Your creator name" /></label>}
             <label>Email address<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
-            <label>Password<input name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters" /></label>
+            {mode !== 'forgot' && <label>Password<input name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters" /></label>}
+            {mode === 'login' && <button className="auth-forgot-link" type="button" onClick={() => { setCaptchaToken(null); setCaptchaKey((key) => key + 1); setMode('forgot'); setStatus(''); window.history.replaceState(null, '', '/login?mode=forgot') }}>Forgot password?</button>}
             <TurnstileWidget key={captchaKey} onTokenChange={setCaptchaToken} />
-            <button className="page-primary-button" type="submit" disabled={busy || !turnstileSiteKey || !captchaToken}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'} <ArrowRight size={16} /></button>
+            <button className="page-primary-button" type="submit" disabled={busy || !turnstileSiteKey || !captchaToken}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Log in'} <ArrowRight size={16} /></button>
           </form>
         )}
         {status && <Notice error={error}>{status}</Notice>}
-        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setCaptchaToken(null); setCaptchaKey((key) => key + 1); setMode(mode === 'signup' ? 'login' : 'signup'); setStatus(''); window.history.replaceState(null, '', mode === 'signup' ? '/login' : '/login?mode=signup') }}>{mode === 'signup' ? 'Log in' : 'Create an account'}</button></p>}
+        {!session && isSupabaseConfigured && <p className="auth-page-switch">{mode === 'signup' ? 'Already have an account?' : mode === 'forgot' ? 'Remembered your password?' : 'New to ScriptsForExe.net?'} <button onClick={() => { setCaptchaToken(null); setCaptchaKey((key) => key + 1); setMode(mode === 'signup' ? 'login' : mode === 'forgot' ? 'login' : 'signup'); setStatus(''); setError(false); window.history.replaceState(null, '', mode === 'signup' || mode === 'forgot' ? '/login' : '/login?mode=signup') }}>{mode === 'signup' || mode === 'forgot' ? 'Log in' : 'Create an account'}</button></p>}
         <p className="auth-page-legal">By continuing, you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
+      </section>
+    </PageFrame>
+  )
+}
+
+export function ResetPasswordPage() {
+  const [ready, setReady] = useState(false)
+  const [hasSession, setHasSession] = useState(false)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [updated, setUpdated] = useState(false)
+
+  useEffect(() => {
+    document.title = 'Reset password — ScriptsForExe.net'
+    if (!supabase) {
+      setError(true)
+      setStatus('Password reset is unavailable because Supabase is not configured.')
+      setReady(true)
+      return
+    }
+    let active = true
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return
+      setHasSession(Boolean(session))
+      setReady(true)
+    })
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return
+      setHasSession(Boolean(data.session))
+      if (sessionError) {
+        setError(true)
+        setStatus(sessionError.message)
+      } else if (!data.session) {
+        const linkError = new URLSearchParams(window.location.hash.slice(1)).get('error_description')
+        setError(true)
+        setStatus(linkError || 'This password reset link is invalid or expired. Request a new one to continue.')
+      }
+      setReady(true)
+    })
+    return () => {
+      active = false
+      listener.subscription.unsubscribe()
+    }
+  }, [])
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !hasSession) return
+    const form = new FormData(event.currentTarget)
+    const password = String(form.get('password') ?? '')
+    const confirmation = String(form.get('confirm_password') ?? '')
+    if (password.length < 8) {
+      setError(true)
+      setStatus('Your password must be at least 8 characters.')
+      return
+    }
+    if (password !== confirmation) {
+      setError(true)
+      setStatus('The passwords do not match.')
+      return
+    }
+    setBusy(true)
+    setError(false)
+    setStatus('')
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password })
+      if (updateError) {
+        setError(true)
+        setStatus(updateError.message)
+        return
+      }
+      setUpdated(true)
+      setStatus('Your password has been updated.')
+    } catch (updateError) {
+      setError(true)
+      setStatus(updateError instanceof Error ? updateError.message : 'Password update failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <PageFrame current="login">
+      <section className="auth-page-card">
+        <div className="auth-page-emblem"><LockKeyhole size={23} /></div>
+        <div className="standalone-eyebrow">ACCOUNT SECURITY</div>
+        <h1>{updated ? 'Password updated.' : 'Choose a new password.'}</h1>
+        <p className="standalone-intro">{updated ? 'Your account is ready to use with your new password.' : 'Set a new password for your creator account.'}</p>
+        {!ready ? <div className="page-loading">Checking your reset link…</div>
+          : hasSession && !updated ? (
+            <form className="standalone-form" onSubmit={submit}>
+              <label>New password<input name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></label>
+              <label>Confirm new password<input name="confirm_password" type="password" required minLength={8} autoComplete="new-password" placeholder="Re-enter your new password" /></label>
+              <button className="page-primary-button" type="submit" disabled={busy}>{busy ? 'Updating…' : 'Update password'} <ArrowRight size={16} /></button>
+            </form>
+          ) : null}
+        {status && <Notice error={error}>{status}</Notice>}
+        {updated ? <a className="page-primary-link" href="/dashboard"><LayoutDashboard size={16} /> Go to your dashboard <ArrowRight size={16} /></a>
+          : !hasSession && ready && <a className="page-primary-link" href="/login?mode=forgot">Request another reset link <ArrowRight size={16} /></a>}
       </section>
     </PageFrame>
   )
@@ -722,10 +850,13 @@ export function DashboardPage() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [accountSaving, setAccountSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [formKey, setFormKey] = useState(0)
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
+  const [accountStatus, setAccountStatus] = useState('')
+  const [accountError, setAccountError] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -846,6 +977,74 @@ export function DashboardPage() {
     setStatus('Your profile settings were saved.')
   }
 
+  const changeEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !session) return
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const email = String(form.get('new_email') ?? '').trim()
+    if (email.toLowerCase() === (session.email ?? '').toLowerCase()) {
+      setAccountError(true)
+      setAccountStatus('Enter an email address different from your current one.')
+      return
+    }
+    setAccountSaving(true)
+    setAccountError(false)
+    setAccountStatus('')
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ email })
+      if (updateError) {
+        setAccountError(true)
+        setAccountStatus(updateError.message)
+        return
+      }
+      formElement.reset()
+      setAccountStatus('Email change requested. Check your inbox to confirm the new address.')
+    } catch (updateError) {
+      setAccountError(true)
+      setAccountStatus(updateError instanceof Error ? updateError.message : 'Email update failed.')
+    } finally {
+      setAccountSaving(false)
+    }
+  }
+
+  const changePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || !session) return
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const password = String(form.get('new_password') ?? '')
+    const confirmation = String(form.get('confirm_password') ?? '')
+    if (password.length < 8) {
+      setAccountError(true)
+      setAccountStatus('Your password must be at least 8 characters.')
+      return
+    }
+    if (password !== confirmation) {
+      setAccountError(true)
+      setAccountStatus('The passwords do not match.')
+      return
+    }
+    setAccountSaving(true)
+    setAccountError(false)
+    setAccountStatus('')
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password })
+      if (updateError) {
+        setAccountError(true)
+        setAccountStatus(updateError.message)
+        return
+      }
+      formElement.reset()
+      setAccountStatus('Your password has been updated.')
+    } catch (updateError) {
+      setAccountError(true)
+      setAccountStatus(updateError instanceof Error ? updateError.message : 'Password update failed.')
+    } finally {
+      setAccountSaving(false)
+    }
+  }
+
   const deleteAccount = async () => {
     if (!supabase || !session) return
     const confirmation = window.prompt('This permanently deletes your account, scripts, comments, and profile. Type DELETE to confirm.')
@@ -924,6 +1123,20 @@ export function DashboardPage() {
                         <div className="dashboard-social-fields"><h3>Social links</h3><p>Optional links shown on your public profile.</p>{socialPlatforms.map((platform) => <label key={platform.key}>{platform.label}<input name={`social_${platform.key}`} type="url" defaultValue={profile.social_links?.[platform.key] ?? ''} placeholder={platform.placeholder} /></label>)}</div>
                         <button className="page-primary-button" type="submit" disabled={saving}><Check size={15} /> {saving ? 'Saving…' : 'Save settings'}</button>
                       </form>
+                      <div className="dashboard-account-settings">
+                        <header><h3>Account security</h3><p>Update the email and password used to sign in.</p></header>
+                        <form className="profile-edit-card dashboard-settings-form" onSubmit={changeEmail}>
+                          <p className="dashboard-current-email">Current email: <strong>{session.email || 'Unavailable'}</strong></p>
+                          <label>New email address<input name="new_email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
+                          <button className="page-secondary-button" type="submit" disabled={accountSaving}>{accountSaving ? 'Saving…' : 'Change email'}</button>
+                        </form>
+                        <form className="profile-edit-card dashboard-settings-form" onSubmit={changePassword}>
+                          <label>New password<input name="new_password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></label>
+                          <label>Confirm new password<input name="confirm_password" type="password" required minLength={8} autoComplete="new-password" placeholder="Re-enter your new password" /></label>
+                          <button className="page-secondary-button" type="submit" disabled={accountSaving}>{accountSaving ? 'Saving…' : 'Change password'}</button>
+                        </form>
+                        {accountStatus && <Notice error={accountError}>{accountStatus}</Notice>}
+                      </div>
                     </section>
                     <section className="dashboard-danger-zone">
                       <div><h2>Delete account</h2><p>Permanently delete your account, profile, scripts, comments, and uploaded images. This cannot be undone.</p></div>

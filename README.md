@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Vite serves clean routes at `/` (or `/home`), `/explore`, `/creators`, `/login`, `/dashboard`, `/profile`, `/upload`, `/script?id=<script-id>`, `/admin`, `/ban`, `/warn`, `/lockdown`, `/rules`, `/terms`, and `/privacy`. Legacy `.html` URLs normalize in the browser to their clean equivalents. For production static hosting, configure a fallback that serves `/index.html` for these extensionless routes. The home page shows 50 scripts, while Explore searches the larger library, ranked by admin-selected trending status and views. Creators lets users search public profiles and follow or unfollow creators. The signed-in dashboard links to uploads, the admin panel when authorized, profile settings, and account deletion. Script detail URLs use a shared route with a unique script ID; new uploads redirect to their own detail URL. There is no bundled or fabricated script content. Until Supabase is configured, the library shows an empty state and explains what is needed to load real public scripts.
+Vite serves clean routes at `/` (or `/home`), `/explore`, `/creators`, `/login`, `/reset-password`, `/dashboard`, `/profile`, `/upload`, `/script?id=<script-id>`, `/admin`, `/ban`, `/warn`, `/lockdown`, `/rules`, `/terms`, and `/privacy`. Legacy `.html` URLs normalize in the browser to their clean equivalents. For production static hosting, configure a fallback that serves `/index.html` for these extensionless routes. The home page shows 50 scripts, while Explore searches the larger library, ranked by admin-selected trending status and views. Creators lets users search public profiles and follow or unfollow creators. The signed-in dashboard links to uploads, the admin panel when authorized, profile and account security settings, and account deletion. Script detail URLs use a shared route with a unique script ID; new uploads redirect to their own detail URL. There is no bundled or fabricated script content. Until Supabase is configured, the library shows an empty state and explains what is needed to load real public scripts.
 
 ## Connect Supabase
 
@@ -54,7 +54,7 @@ For existing projects, run [`supabase/upgrade-cloudflare-turnstile.sql`](./supab
 
 If the schema has already been created and Supabase reports `permission denied for table ...`, either rerun the full schema or run [`supabase/grant-api-table-permissions.sql`](./supabase/grant-api-table-permissions.sql) in the SQL editor. These grants allow the client API roles to reach the tables; RLS policies continue to control which rows and operations each user can access.
 
-Email confirmations redirect to the current site's `/login`. In Supabase Authentication URL Configuration, set the production Site URL and allow the deployed site's `/login` redirect URL (and your local development URL if needed).
+Email confirmations redirect to `/completed`; password reset links redirect to `/reset-password`. In Supabase Authentication URL Configuration, set the production Site URL and allow the deployed site's `/completed` and `/reset-password` redirect URLs (and your local development URLs if needed).
 
 ## Google AdSense
 

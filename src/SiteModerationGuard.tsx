@@ -38,6 +38,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
     let timer: number | null = null
     let requestId = 0
     const isLoginPage = window.location.pathname.toLowerCase().endsWith('/login')
+    const isAuthRecoveryPage = window.location.pathname.toLowerCase().endsWith('/reset-password')
 
     const checkLockdown = async () => {
       const request = ++requestId
@@ -59,7 +60,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
         setAnnouncementError('')
         setAnnouncementMessage(announcement?.announcement_enabled ? announcement.announcement_message : '')
       }
-      if (!settings?.is_locked || isLoginPage) {
+      if (!settings?.is_locked || isLoginPage || isAuthRecoveryPage) {
         setLockdownMessage('')
         return
       }
@@ -238,6 +239,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
   }
 
   const isLoginPage = window.location.pathname.toLowerCase().endsWith('/login')
+  const isAuthRecoveryPage = window.location.pathname.toLowerCase().endsWith('/reset-password')
   if (accessError || lockdownError) {
     const message = accessError || lockdownError
     return <main className="moderation-block-screen"><div><AlertTriangle size={25} /><h1>Account status unavailable</h1><p>{message}</p><button className="page-primary-button" onClick={() => { setAccessError(''); setLockdownError(''); setRetryKey((key) => key + 1) }}>Retry check</button></div></main>
@@ -245,7 +247,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
   if (lockdownMessage) {
     return <><GlobalAnnouncement message={announcementMessage} error={announcementError} /><main className="site-lockdown-screen"><section><LockKeyhole size={28} /><span>SCRIPTSFOREXE.NET</span><h1>Temporarily unavailable</h1><p>{lockdownMessage}</p><small>The site team is working to restore access.</small><a className="page-secondary-link" href="/login">Administrator sign in</a></section></main></>
   }
-  if (blockedReason && !isLoginPage) {
+  if (blockedReason && !isLoginPage && !isAuthRecoveryPage) {
     return <main className="moderation-block-screen"><div><LockKeyhole size={25} /><h1>Account access blocked</h1><p>{blockedReason}</p><p>Contact the site administrators if you believe this is a mistake.</p><a className="page-primary-link" href="/login">Go to sign in</a></div></main>
   }
 

@@ -5,7 +5,7 @@ import {
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
-import { AdminPage, CompletedPage, DashboardPage, LegalPage, LoginPage, PageFrame, ProfilePage, useIsAdmin } from './pages'
+import { AdminPage, CompletedPage, DashboardPage, LegalPage, LoginPage, PageFrame, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
 import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -394,6 +394,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               {modal === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} placeholder="your_creator_name" /></label>}
               <label>Email address<input name="email" type="email" required placeholder="you@example.com" /></label>
               <label>Password<input name="password" type="password" required minLength={8} placeholder="At least 8 characters" /></label>
+              {modal === 'login' && <a className="dialog-forgot-link" href="/login?mode=forgot">Forgot password?</a>}
               <TurnstileWidget key={authCaptchaKey} onTokenChange={setAuthCaptchaToken} />
               <button className="primary-action form-submit" type="submit" disabled={authBusy || !turnstileSiteKey || !authCaptchaToken}><LogIn size={15} /> {authBusy ? 'Please wait…' : modal === 'signup' ? 'Create account' : 'Log in'}</button>
             </form>
@@ -414,6 +415,7 @@ function App() {
   if (page === 'creators') return <CreatorsPage />
   if (page === 'dashboard') return <DashboardPage />
   if (page === 'login') return <LoginPage />
+  if (page === 'reset-password') return <ResetPasswordPage />
   if (page === 'completed') return <CompletedPage />
   if (page === 'profile') return <ProfilePage />
   if (page === 'admin') return <AdminPage />
