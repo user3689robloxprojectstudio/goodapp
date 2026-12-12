@@ -5,7 +5,7 @@ import {
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
-import { AdminPage, CompletedPage, DashboardPage, LegalPage, LoginPage, PageFrame, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
+import { AdminPage, CompletedPage, DashboardPage, InfoPage, LegalPage, LoginPage, PageFrame, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
 import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -301,7 +301,6 @@ function HomePage({ explore = false }: { explore?: boolean }) {
     const form = new FormData(event.currentTarget)
     const email = String(form.get('email') ?? '')
     const password = String(form.get('password') ?? '')
-    const username = String(form.get('username') ?? '')
     setAuthBusy(true)
     try {
       const result = modal === 'signup'
@@ -309,7 +308,6 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           email,
           password,
           options: {
-            data: { username },
             emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
             captchaToken: authCaptchaToken,
           },
@@ -319,8 +317,12 @@ function HomePage({ explore = false }: { explore?: boolean }) {
         notify(result.error.message, true)
         return
       }
+      if (modal === 'signup' && result.data.session) {
+        window.location.assign('/info')
+        return
+      }
       setModal(null)
-      notify(modal === 'signup' ? 'Check your email to confirm your new account.' : 'Welcome back.')
+      notify(modal === 'signup' ? 'Check your email to confirm your account. After confirming, you’ll set up your profile.' : 'Welcome back.')
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Authentication request failed.', true)
     } finally {
@@ -476,7 +478,6 @@ function HomePage({ explore = false }: { explore?: boolean }) {
             <h2>{modal === 'signup' ? 'Join the community.' : 'Welcome back.'}</h2>
             <p className="form-subtitle">{modal === 'signup' ? 'Your next big idea starts here.' : 'Pick up right where you left off.'}</p>
             <form className="dialog-form" onSubmit={handleAuth}>
-              {modal === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} placeholder="your_creator_name" /></label>}
               <label>Email address<input name="email" type="email" required placeholder="you@example.com" /></label>
               <label>Password<input name="password" type="password" required minLength={8} placeholder="At least 8 characters" /></label>
               {modal === 'login' && <a className="dialog-forgot-link" href="/login?mode=forgot">Forgot password?</a>}
@@ -502,6 +503,7 @@ function App() {
   if (page === 'login') return <LoginPage />
   if (page === 'reset-password') return <ResetPasswordPage />
   if (page === 'completed') return <CompletedPage />
+  if (page === 'info') return <InfoPage />
   if (page === 'profile') return <ProfilePage />
   if (page === 'admin') return <AdminPage />
   if (page === 'ban') return <BanPage />

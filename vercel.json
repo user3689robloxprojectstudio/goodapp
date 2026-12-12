@@ -3,6 +3,7 @@
   "rewrites": [
     { "source": "/home", "destination": "/index.html" },
     { "source": "/completed", "destination": "/completed.html" },
+    { "source": "/info", "destination": "/info.html" },
     { "source": "/reset-password", "destination": "/reset-password.html" },
     { "source": "/explore", "destination": "/explore.html" },
     { "source": "/creators", "destination": "/creators.html" },

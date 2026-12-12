@@ -240,7 +240,6 @@ export function LoginPage() {
     const form = new FormData(event.currentTarget)
     const email = String(form.get('email') ?? '').trim()
     const password = String(form.get('password') ?? '')
-    const username = String(form.get('username') ?? '').trim()
     if (mode === 'forgot') {
       try {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
@@ -267,23 +266,6 @@ export function LoginPage() {
       }
       return
     }
-    if (mode === 'signup') {
-      const usernamePattern = username.replace(/[\\%_]/g, '\\$&')
-      const { data: existingProfile, error: usernameError } = await supabase
-        .from('profiles').select('id').ilike('username', usernamePattern).limit(1).maybeSingle()
-      if (usernameError) {
-        setBusy(false)
-        setError(true)
-        setStatus(`Could not check username availability: ${usernameError.message}`)
-        return
-      }
-      if (existingProfile) {
-        setBusy(false)
-        setError(true)
-        setStatus('That username is already taken. Usernames are case-insensitive.')
-        return
-      }
-    }
     let result
     try {
       result = mode === 'signup'
@@ -291,7 +273,6 @@ export function LoginPage() {
           email,
           password,
           options: {
-            data: { username },
             emailRedirectTo: new URL('/completed.html', window.location.origin).toString(),
             captchaToken,
           },
@@ -313,7 +294,11 @@ export function LoginPage() {
       setStatus(result.error.message)
       return
     }
-    setStatus(mode === 'signup' ? 'Account created. Check your email if confirmation is enabled.' : 'You are signed in.')
+    if (mode === 'signup' && result.data.session) {
+      window.location.assign('/info')
+      return
+    }
+    setStatus(mode === 'signup' ? 'Check your email to confirm your account. After confirming, you’ll set up your profile.' : 'You are signed in.')
   }
 
   return (
@@ -337,7 +322,6 @@ export function LoginPage() {
           <Notice error>Authentication is unavailable until Supabase is configured. Add the project URL and anon key to your environment, then restart the app.</Notice>
         ) : (
           <form className="standalone-form" onSubmit={submit}>
-            {mode === 'signup' && <label>Username<input name="username" required minLength={3} maxLength={24} autoComplete="username" placeholder="Your creator name" /></label>}
             <label>Email address<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
             {mode !== 'forgot' && <label>Password<input name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters" /></label>}
             {mode === 'login' && <button className="auth-forgot-link" type="button" onClick={() => { setCaptchaToken(null); setCaptchaKey((key) => key + 1); setMode('forgot'); setStatus(''); window.history.replaceState(null, '', '/login?mode=forgot') }}>Forgot password?</button>}
@@ -467,13 +451,13 @@ export function CompletedPage() {
 
     let active = true
     let redirecting = false
-    const redirectToDashboard = () => {
+    const redirectToProfileSetup = () => {
       if (redirecting) return
       redirecting = true
-      window.location.replace('/dashboard')
+      window.location.replace('/info')
     }
     const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
-      if (session) redirectToDashboard()
+      if (session) redirectToProfileSetup()
     })
 
     client.auth.getSession().then(({ data, error: sessionError }) => {
@@ -482,7 +466,7 @@ export function CompletedPage() {
         setError(true)
         setStatus(`Could not complete email confirmation: ${sessionError.message}`)
       } else if (data.session) {
-        redirectToDashboard()
+        redirectToProfileSetup()
       } else {
         setError(true)
         setStatus('The email link was opened, but no signed-in session was returned. Please log in to continue.')
@@ -500,10 +484,205 @@ export function CompletedPage() {
       <section className="auth-page-card">
         <div className="auth-page-emblem"><Check size={23} /></div>
         <div className="standalone-eyebrow">ACCOUNT CONFIRMATION</div>
-        <h1>Email link received.</h1>
-        <p className="standalone-intro">We’re finishing your account confirmation.</p>
+        <h1>Email confirmed.</h1>
+        <p className="standalone-intro">Your account is ready. Let’s set up your creator profile.</p>
         <Notice error={error}>{status}</Notice>
         {error && <a className="page-primary-link" href="/login">Go to login <ArrowRight size={16} /></a>}
+      </section>
+    </PageFrame>
+  )
+}
+
+const onboardingGames = [
+  { name: '99 Nights in the Forest', icon: 'https://tr.rbxcdn.com/180DAY-56bf01c094511178285e3dadfcf02d81/150/150/Image/Png/noFilter' },
+  { name: 'Blox Fruits', icon: 'https://tr.rbxcdn.com/180DAY-8c9483d381a2da30608e6b1bce490bef/150/150/Image/Png/noFilter' },
+  { name: 'Brookhaven RP', icon: 'https://tr.rbxcdn.com/180DAY-8f854b6f28a58adeb23dd20be763601e/150/150/Image/Png/noFilter' },
+  { name: 'Adopt Me!', icon: 'https://tr.rbxcdn.com/180DAY-e054340c55906809d1f4c31a4b5b8fd0/150/150/Image/Png/noFilter' },
+  { name: 'DOORS', icon: 'https://tr.rbxcdn.com/180DAY-162de85b0d395c94c02f367b52dc5ddd/150/150/Image/Png/noFilter' },
+  { name: 'Murder Mystery 2', icon: 'https://tr.rbxcdn.com/180DAY-3ac5af325970a745b0156a5358174169/150/150/Image/Png/noFilter' },
+  { name: 'Grow a Garden', icon: 'https://tr.rbxcdn.com/180DAY-8ed3a1277a603fe6391a19ac49d52714/150/150/Image/Png/noFilter' },
+  { name: 'Blade Ball', icon: 'https://tr.rbxcdn.com/180DAY-f9dbacfa4682961674a9e2eb0d5cd4a2/150/150/Image/Png/noFilter' },
+  { name: 'Fisch', icon: 'https://tr.rbxcdn.com/180DAY-342222772a7272761d4953d6a58aca79/150/150/Image/Png/noFilter' },
+  { name: 'Tower of Hell', icon: 'https://tr.rbxcdn.com/180DAY-9704151d8c8a70e7ebe0ced8cb2b95c1/150/150/Image/Png/noFilter' },
+]
+
+type OnboardingProfile = Pick<Profile, 'id' | 'username' | 'bio' | 'avatar_url' | 'banner_url'>
+
+export function InfoPage() {
+  const [session, setSession] = useState<SessionInfo | null>(null)
+  const [profile, setProfile] = useState<OnboardingProfile | null>(null)
+  const [step, setStep] = useState(0)
+  const [name, setName] = useState('')
+  const [bio, setBio] = useState('')
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [bannerFile, setBannerFile] = useState<File | null>(null)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState(false)
+  const [busy, setBusy] = useState(true)
+
+  useEffect(() => {
+    document.title = 'Set up your profile — ScriptsForExe.net'
+    const client = supabase
+    if (!client) {
+      setError(true)
+      setStatus('Profile setup is unavailable because Supabase is not configured.')
+      setBusy(false)
+      return
+    }
+    let active = true
+    const loadProfile = async () => {
+      const { data: authData, error: authError } = await client.auth.getSession()
+      if (!active) return
+      if (authError) {
+        setError(true)
+        setStatus(`Could not check your sign-in status: ${authError.message}`)
+        setBusy(false)
+        return
+      }
+      if (!authData.session) {
+        setBusy(false)
+        setStatus('Confirm your email and sign in to continue setting up your profile.')
+        return
+      }
+      const currentSession = { id: authData.session.user.id, email: authData.session.user.email }
+      setSession(currentSession)
+      const { data, error: profileError } = await client.from('profiles')
+        .select('id,username,bio,avatar_url,banner_url').eq('id', currentSession.id).maybeSingle()
+      if (!active) return
+      if (profileError) {
+        setError(true)
+        setStatus(`Could not load your profile: ${explainSupabaseError(profileError)}`)
+      } else if (!data) {
+        setError(true)
+        setStatus('Your confirmed account does not have a profile yet. Please contact the site administrator to update the Supabase signup trigger.')
+      } else {
+        const loadedProfile = data as OnboardingProfile
+        setProfile(loadedProfile)
+        setName(loadedProfile.username)
+        setBio(loadedProfile.bio)
+      }
+      setBusy(false)
+    }
+    void loadProfile()
+    return () => { active = false }
+  }, [])
+
+  const finishSetup = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const client = supabase
+    if (!client || !session || !profile) return
+    const cleanName = name.trim()
+    if (cleanName.length < 3 || cleanName.length > 24) {
+      setError(true)
+      setStatus('Your name must be between 3 and 24 characters.')
+      return
+    }
+    setBusy(true)
+    setError(false)
+    setStatus('')
+    try {
+      let avatarUrl = profile.avatar_url
+      let bannerUrl = profile.banner_url
+      if (avatarFile) {
+        const upload = await uploadProfileImage(avatarFile, session.id, 'avatar')
+        if (upload.error) {
+          setError(true)
+          setStatus(upload.error)
+          return
+        }
+        avatarUrl = upload.url
+      }
+      if (bannerFile) {
+        const upload = await uploadProfileImage(bannerFile, session.id, 'banner')
+        if (upload.error) {
+          setError(true)
+          setStatus(upload.error)
+          return
+        }
+        bannerUrl = upload.url
+      }
+      const { data, error: updateError } = await client.from('profiles').update({
+        username: cleanName,
+        bio: bio.trim(),
+        avatar_url: avatarUrl,
+        banner_url: bannerUrl,
+      }).eq('id', session.id).select('id,username,bio,avatar_url,banner_url').single()
+      if (updateError) {
+        setError(true)
+        setStatus(profileUpdateErrorMessage(updateError))
+        return
+      }
+      setProfile(data as OnboardingProfile)
+      setError(false)
+      setStatus('')
+      setStep(2)
+    } catch (saveError) {
+      setError(true)
+      setStatus(saveError instanceof Error ? saveError.message : 'Profile setup could not be saved.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <PageFrame current="profile">
+      <section className="onboarding-page">
+        <div className="onboarding-game-wall" aria-hidden="true">
+          {onboardingGames.map((game) => (
+            <div className="onboarding-game-tile" key={game.name}>
+              <span>{game.name.split(/\s+/).map((word) => word[0]).slice(0, 2).join('')}</span>
+              <img src={game.icon} alt="" onError={(event) => { event.currentTarget.style.display = 'none' }} />
+            </div>
+          ))}
+        </div>
+        <div className="onboarding-content">
+          <div className="onboarding-progress" aria-label={`Step ${Math.min(step + 1, 3)} of 3`}>
+            {[0, 1, 2].map((item) => <span className={item <= step ? 'active' : ''} key={item} />)}
+          </div>
+          {busy && !profile ? <div className="page-loading">Getting your profile ready…</div>
+            : !profile ? (
+              <div className="onboarding-step">
+                <div className="auth-page-emblem"><UserRound size={23} /></div>
+                <div className="standalone-eyebrow">PROFILE SETUP</div>
+                <h1>We couldn’t load your profile.</h1>
+                <p className="standalone-intro">Your account must be confirmed and signed in before setup can continue.</p>
+              </div>
+            ) : step === 0 ? (
+              <div className="onboarding-step" key="name">
+                <div className="auth-page-emblem"><UserRound size={23} /></div>
+                <div className="standalone-eyebrow">LET’S GET TO KNOW YOU</div>
+                <h1>What’s your name?</h1>
+                <p className="standalone-intro">Choose the name creators will see on your profile.</p>
+                <label className="onboarding-field">Your name<input autoFocus required minLength={3} maxLength={24} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your creator name" /></label>
+                <button className="page-primary-button" type="button" disabled={name.trim().length < 3} onClick={() => { setError(false); setStatus(''); setStep(1) }}>Continue <ArrowRight size={16} /></button>
+              </div>
+            ) : step === 1 ? (
+              <form className="onboarding-step" key="profile" onSubmit={finishSetup}>
+                <div className="auth-page-emblem"><ImagePlus size={23} /></div>
+                <div className="standalone-eyebrow">MAKE IT YOURS</div>
+                <h1>Want to add a bio, image, and banner?</h1>
+                <p className="standalone-intro">These are optional, and you can change them anytime in your profile settings.</p>
+                <label className="onboarding-field">Bio <small>Optional · 280 characters max</small><textarea maxLength={280} value={bio} onChange={(event) => setBio(event.target.value)} placeholder="Tell the community a little about yourself…" /></label>
+                <label className="onboarding-field">Profile image <small>Optional · JPG, PNG, WebP, or GIF · up to 5 MB</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} /></label>
+                <label className="onboarding-field">Profile banner <small>Optional · JPG, PNG, WebP, or GIF · up to 5 MB</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => setBannerFile(event.target.files?.[0] ?? null)} /></label>
+                <div className="onboarding-actions">
+                  <button className="page-secondary-button" type="button" onClick={() => { setError(false); setStatus(''); setStep(0) }}>Back</button>
+                  <button className="page-primary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Finish setup'} <ArrowRight size={16} /></button>
+                </div>
+              </form>
+            ) : (
+              <div className="onboarding-step onboarding-finished" key="done">
+                <div className="auth-page-emblem"><Check size={23} /></div>
+                <div className="standalone-eyebrow">YOU’RE ALL SET</div>
+                <h1>Yay! Start creating!</h1>
+                <p className="standalone-intro">Welcome to the community, {profile?.username}. Remember to always follow the <a href="/rules">community rules</a>.</p>
+                <a className="page-primary-link" href="/upload"><Upload size={16} /> Start creating <ArrowRight size={16} /></a>
+                <a className="onboarding-dashboard-link" href="/dashboard">Go to your dashboard</a>
+              </div>
+            )}
+          {status && <Notice error={error}>{status}</Notice>}
+          {!session && !busy && <a className="page-primary-link" href="/login">Go to login <ArrowRight size={16} /></a>}
+        </div>
       </section>
     </PageFrame>
   )
