@@ -506,7 +506,7 @@ const onboardingGames = [
   { name: 'Tower of Hell', icon: 'https://tr.rbxcdn.com/180DAY-9704151d8c8a70e7ebe0ced8cb2b95c1/150/150/Image/Png/noFilter' },
 ]
 
-type OnboardingProfile = Pick<Profile, 'id' | 'username' | 'bio' | 'avatar_url' | 'banner_url'>
+type OnboardingProfile = Pick<Profile, 'id' | 'username' | 'bio' | 'avatar_url' | 'banner_url'> & { onboarding_complete: boolean }
 
 export function InfoPage() {
   const [session, setSession] = useState<SessionInfo | null>(null)
@@ -547,7 +547,7 @@ export function InfoPage() {
       const currentSession = { id: authData.session.user.id, email: authData.session.user.email }
       setSession(currentSession)
       const { data, error: profileError } = await client.from('profiles')
-        .select('id,username,bio,avatar_url,banner_url').eq('id', currentSession.id).maybeSingle()
+        .select('id,username,bio,avatar_url,banner_url,onboarding_complete').eq('id', currentSession.id).maybeSingle()
       if (!active) return
       if (profileError) {
         setError(true)
@@ -558,7 +558,7 @@ export function InfoPage() {
       } else {
         const loadedProfile = data as OnboardingProfile
         setProfile(loadedProfile)
-        setName(loadedProfile.username)
+        setName(loadedProfile.onboarding_complete ? loadedProfile.username : '')
         setBio(loadedProfile.bio)
       }
       setBusy(false)
@@ -606,7 +606,8 @@ export function InfoPage() {
         bio: bio.trim(),
         avatar_url: avatarUrl,
         banner_url: bannerUrl,
-      }).eq('id', session.id).select('id,username,bio,avatar_url,banner_url').single()
+        onboarding_complete: true,
+      }).eq('id', session.id).select('id,username,bio,avatar_url,banner_url,onboarding_complete').single()
       if (updateError) {
         setError(true)
         setStatus(profileUpdateErrorMessage(updateError))

@@ -34,7 +34,7 @@ For an existing project, run [`supabase/upgrade-creator-follows.sql`](./supabase
 
 For an existing project, run [`supabase/upgrade-global-announcement.sql`](./supabase/upgrade-global-announcement.sql) to enable the admin-managed site-wide announcement banner. New projects get this from `supabase/schema.sql`.
 
-For an existing project, run [`supabase/upgrade-email-confirmation-onboarding.sql`](./supabase/upgrade-email-confirmation-onboarding.sql) after the other schema upgrades. It delays profile creation until email confirmation and enables the profile setup page.
+For an existing project, run [`supabase/upgrade-email-confirmation-onboarding.sql`](./supabase/upgrade-email-confirmation-onboarding.sql) after the other schema upgrades. It delays profile creation until email confirmation, hides incomplete profiles from public creator listings, and enables the profile setup page.
 
 Deploy the Edge Functions from a Supabase CLI session linked to your project:
 

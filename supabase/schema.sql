@@ -9,14 +9,22 @@ create table if not exists public.profiles (
   social_links jsonb not null default '{}'::jsonb check (jsonb_typeof(social_links) = 'object'),
   role text not null default 'user' check (role in ('user', 'admin')),
   verified boolean not null default false,
+  onboarding_complete boolean not null default true,
   created_at timestamptz not null default now()
 );
 
 alter table public.profiles add column if not exists banner_url text;
 alter table public.profiles add column if not exists verified boolean not null default false;
+alter table public.profiles add column if not exists onboarding_complete boolean not null default true;
 alter table public.profiles add column if not exists social_links jsonb not null default '{}'::jsonb;
 alter table public.profiles drop constraint if exists profiles_social_links_object_check;
 alter table public.profiles add constraint profiles_social_links_object_check check (jsonb_typeof(social_links) = 'object');
+update public.profiles
+  set onboarding_complete = false
+  where username = 'creator_' || left(id::text, 8);
+alter table public.profiles drop constraint if exists profiles_onboarding_complete_username_check;
+alter table public.profiles add constraint profiles_onboarding_complete_username_check
+  check (not onboarding_complete or username <> ('creator_' || left(id::text, 8)));
 
 create unique index if not exists profiles_username_ci_unique_idx on public.profiles (lower(username));
 
@@ -495,8 +503,8 @@ begin
     raise exception 'Sign-up is unavailable while the site is in lockdown.';
   end if;
   if new.email_confirmed_at is not null then
-    insert into public.profiles (id, username)
-    values (new.id, 'creator_' || left(new.id::text, 8))
+    insert into public.profiles (id, username, onboarding_complete)
+    values (new.id, 'creator_' || left(new.id::text, 8), false)
     on conflict (id) do nothing;
   end if;
   return new;
@@ -601,7 +609,7 @@ alter table public.account_moderation enable row level security;
 
 drop policy if exists "Profiles are public" on public.profiles;
 create policy "Profiles are public" on public.profiles for select
-  using (not public.site_is_locked() or id = auth.uid() or public.is_admin());
+  using ((not public.site_is_locked() and onboarding_complete) or id = auth.uid() or public.is_admin());
 drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id and public.can_use_account()) with check (auth.uid() = id and public.can_use_account());
 drop policy if exists "Admins manage profiles" on public.profiles;
