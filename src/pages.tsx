@@ -298,7 +298,7 @@ export function LoginPage() {
       window.location.assign('/info')
       return
     }
-    setStatus(mode === 'signup' ? 'Check your email to confirm your account. After confirming, you’ll set up your profile.' : 'You are signed in.')
+    setStatus(mode === 'signup' ? "Check your email to confirm your account. If you don't see it, check your spam or junk folder. After confirming, you'll set up your profile." : 'You are signed in.')
   }
 
   return (

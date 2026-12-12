@@ -322,7 +322,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
         return
       }
       setModal(null)
-      notify(modal === 'signup' ? 'Check your email to confirm your account. After confirming, you’ll set up your profile.' : 'Welcome back.')
+      notify(modal === 'signup' ? "Check your email to confirm your account. If you don't see it, check your spam or junk folder. After confirming, you'll set up your profile." : 'Welcome back.')
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Authentication request failed.', true)
     } finally {
