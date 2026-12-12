@@ -979,37 +979,6 @@ export function DashboardPage() {
     setStatus('Your profile settings were saved.')
   }
 
-  const changeEmail = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!supabase || !session) return
-    const formElement = event.currentTarget
-    const form = new FormData(formElement)
-    const email = String(form.get('new_email') ?? '').trim()
-    if (email.toLowerCase() === (session.email ?? '').toLowerCase()) {
-      setAccountError(true)
-      setAccountStatus('Enter an email address different from your current one.')
-      return
-    }
-    setAccountSaving(true)
-    setAccountError(false)
-    setAccountStatus('')
-    try {
-      const { error: updateError } = await supabase.auth.updateUser({ email })
-      if (updateError) {
-        setAccountError(true)
-        setAccountStatus(updateError.message)
-        return
-      }
-      formElement.reset()
-      setAccountStatus('Email change requested. Check your inbox to confirm the new address.')
-    } catch (updateError) {
-      setAccountError(true)
-      setAccountStatus(updateError instanceof Error ? updateError.message : 'Email update failed.')
-    } finally {
-      setAccountSaving(false)
-    }
-  }
-
   const changePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase || !session) return
@@ -1127,11 +1096,11 @@ export function DashboardPage() {
                       </form>
                       <div className="dashboard-account-settings">
                         <header><h3>Account security</h3><p>Update the email and password used to sign in.</p></header>
-                        <form className="profile-edit-card dashboard-settings-form" onSubmit={changeEmail}>
+                        <div className="profile-edit-card dashboard-settings-form dashboard-email-change-disabled" aria-disabled="true">
                           <p className="dashboard-current-email">Current email: <strong>{session.email || 'Unavailable'}</strong></p>
-                          <label>New email address<input name="new_email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
-                          <button className="page-secondary-button" type="submit" disabled={accountSaving}>{accountSaving ? 'Saving…' : 'Change email'}</button>
-                        </form>
+                          <button className="page-secondary-button" type="button" disabled>Change email</button>
+                          <p className="dashboard-email-change-note">Changing your email is currently unavailable.</p>
+                        </div>
                         <form className="profile-edit-card dashboard-settings-form" onSubmit={changePassword}>
                           <label>New password<input name="new_password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" /></label>
                           <label>Confirm new password<input name="confirm_password" type="password" required minLength={8} autoComplete="new-password" placeholder="Re-enter your new password" /></label>
