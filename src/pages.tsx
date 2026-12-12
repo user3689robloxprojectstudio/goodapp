@@ -128,7 +128,7 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
       <main className="standalone-main">{children}</main>
       <footer className="standalone-footer">
         <span>© 2026 ScriptsForExe.net Built with love from HyperCheat ❤️</span>
-        <div><a href="/rules">Community rules</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></div>
+        <div><a href="/rules">Community rules</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://scriptsforexe-net-1.betteruptime.com/" target="_blank" rel="noreferrer">Service status</a></div>
       </footer>
     </div>
   )
