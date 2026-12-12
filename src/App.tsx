@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowRight, ArrowUpRight, Bookmark, Check, CircleAlert, ChevronDown, Code2,
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
@@ -30,6 +30,47 @@ type Script = {
   glyph: string
 }
 
+const featuredHeroGames: { name: string; icon: string }[] = [
+  { name: '99 Nights in the Forest', icon: 'https://tr.rbxcdn.com/180DAY-56bf01c094511178285e3dadfcf02d81/150/150/Image/Png/noFilter' },
+  { name: 'Blox Fruits', icon: 'https://tr.rbxcdn.com/180DAY-8c9483d381a2da30608e6b1bce490bef/150/150/Image/Png/noFilter' },
+  { name: 'Brookhaven RP', icon: 'https://tr.rbxcdn.com/180DAY-8f854b6f28a58adeb23dd20be763601e/150/150/Image/Png/noFilter' },
+  { name: 'Adopt Me!', icon: 'https://tr.rbxcdn.com/180DAY-e054340c55906809d1f4c31a4b5b8fd0/150/150/Image/Png/noFilter' },
+  { name: 'DOORS', icon: 'https://tr.rbxcdn.com/180DAY-162de85b0d395c94c02f367b52dc5ddd/150/150/Image/Png/noFilter' },
+  { name: 'Murder Mystery 2', icon: 'https://tr.rbxcdn.com/180DAY-3ac5af325970a745b0156a5358174169/150/150/Image/Png/noFilter' },
+  { name: 'Dress to Impress', icon: 'https://tr.rbxcdn.com/180DAY-b40b3e9d6559765d61f170d529ce0abe/150/150/Image/Png/noFilter' },
+  { name: 'Grow a Garden', icon: 'https://tr.rbxcdn.com/180DAY-8ed3a1277a603fe6391a19ac49d52714/150/150/Image/Png/noFilter' },
+  { name: 'Blade Ball', icon: 'https://tr.rbxcdn.com/180DAY-f9dbacfa4682961674a9e2eb0d5cd4a2/150/150/Image/Png/noFilter' },
+  { name: 'Fisch', icon: 'https://tr.rbxcdn.com/180DAY-342222772a7272761d4953d6a58aca79/150/150/Image/Png/noFilter' },
+  { name: 'Piggy', icon: 'https://tr.rbxcdn.com/180DAY-6af6327c94d7c59f9b025607f3d266b8/150/150/Image/Png/noFilter' },
+  { name: 'Tower of Hell', icon: 'https://tr.rbxcdn.com/180DAY-9704151d9c8a70e7ebe0ced8cb2b95c1/150/150/Image/Png/noFilter' },
+  { name: 'Bee Swarm Simulator', icon: 'https://tr.rbxcdn.com/180DAY-179d98906814942ca4c9ba6e09930d71/150/150/Image/Png/noFilter' },
+  { name: 'Arsenal', icon: 'https://tr.rbxcdn.com/180DAY-1ad5d291ecd4ff84d5fd5c2f6f6c91ed/150/150/Image/Png/noFilter' },
+  { name: 'Pet Simulator 99', icon: 'https://tr.rbxcdn.com/180DAY-18b3347e5c3369039cb504950345cc68/150/150/Image/Png/noFilter' },
+  { name: 'BedWars', icon: 'https://tr.rbxcdn.com/180DAY-6b84dd707b7aeae097f1cd160be5d3c7/150/150/Image/Png/noFilter' },
+  { name: 'Jailbreak', icon: 'https://tr.rbxcdn.com/180DAY-a47e4b9e95e4ce919d309b285078b162/150/150/Image/Png/noFilter' },
+  { name: 'The Strongest Battlegrounds', icon: 'https://tr.rbxcdn.com/180DAY-7b7874f4274e0a0ea39a3957c419d7ff/150/150/Image/Png/noFilter' },
+  { name: 'Evade', icon: 'https://tr.rbxcdn.com/180DAY-bf95a86e5f5e37bf61a5f33401e95deb/150/150/Image/Png/noFilter' },
+  { name: 'Royale High', icon: 'https://tr.rbxcdn.com/180DAY-0a969341ddaf68c71b3998073de05a2f/150/150/Image/Png/noFilter' },
+  { name: 'Tower Defense Simulator', icon: 'https://tr.rbxcdn.com/180DAY-0efae9ee67ecaf0128be8e88f1633ac8/150/150/Image/Png/noFilter' },
+  { name: 'Shindo Life', icon: 'https://tr.rbxcdn.com/180DAY-27a9fd834f7e94186ca1ea1f2f16e66a/150/150/Image/Png/noFilter' },
+  { name: 'Natural Disaster Survival', icon: 'https://tr.rbxcdn.com/180DAY-ac1c764a99cfae201fd4fe916170a218/150/150/Image/Png/noFilter' },
+  { name: 'Work at a Pizza Place', icon: 'https://tr.rbxcdn.com/180DAY-ae06e2703a3f516a9946173e656912c0/150/150/Image/Png/noFilter' },
+  { name: 'Build A Boat For Treasure', icon: 'https://tr.rbxcdn.com/180DAY-88172459d6aec8bf28e99556fc0562a8/150/150/Image/Png/noFilter' },
+  { name: 'MeepCity', icon: 'https://tr.rbxcdn.com/180DAY-731dbe3846054b35c2407d2d128f4701/150/150/Image/Png/noFilter' },
+  { name: 'Welcome to Bloxburg', icon: 'https://tr.rbxcdn.com/180DAY-f5530c603bca45490eb6de1df8defce1/150/150/Image/Png/noFilter' },
+  { name: 'Survive the Killer', icon: 'https://t5.rbxcdn.com/180DAY-26de3a6f3be928df6691f27dc32575c9/150/150/GameIcon6/Png/noFilter' },
+  { name: 'Flee the Facility', icon: 'https://tr.rbxcdn.com/180DAY-eb6620f8d115e01c579e54b21d289834/150/150/Image/Png/noFilter' },
+  { name: 'Pet Simulator X', icon: 'https://tr.rbxcdn.com/180DAY-0553034b9a65832dec398a5904e7e38c/150/150/Image/Png/noFilter' },
+  { name: 'Epic Minigames', icon: 'https://tr.rbxcdn.com/180DAY-a7cb7bb15c8f29fcfcf39d83800a60df/150/150/Image/Png/noFilter' },
+  { name: 'Funky Friday', icon: 'https://tr.rbxcdn.com/180DAY-784f451219a50dff7d0a5166067812b6/150/150/Image/Png/noFilter' },
+  { name: 'Combat Warriors', icon: 'https://tr.rbxcdn.com/180DAY-7deabbbc0355bf92762af1733156468a/150/150/Image/Png/noFilter' },
+  { name: 'The Mimic', icon: 'https://tr.rbxcdn.com/180DAY-20c057112e5fa6f9d1c67426df4e6722/150/150/Image/Png/noFilter' },
+  { name: 'Theme Park Tycoon 2', icon: 'https://tr.rbxcdn.com/180DAY-cdddc8bcd502f7c749cd5ea7692ba940/150/150/Image/Png/noFilter' },
+  { name: 'Restaurant Tycoon 2', icon: 'https://tr.rbxcdn.com/180DAY-4ff114a926d7d19bd73b52e5fc7b8170/150/150/Image/Png/noFilter' },
+  { name: 'Speed Run 4', icon: 'https://tr.rbxcdn.com/180DAY-ffcf22e41a17051fdc1628c6c545c0b7/150/150/Image/Png/noFilter' },
+  { name: 'Sonic Speed Simulator', icon: 'https://tr.rbxcdn.com/180DAY-5f24634bcb604ad7569d135799fefda2/150/150/Image/Png/noFilter' },
+]
+
 const cardAccents = ['lavender', 'blue', 'orange', 'green', 'pink', 'cyan', 'gold', 'violet']
 const cardGlyphs = ['◈', '⌘', '▤', '✳', '✦', '◎', '⬡', '♫']
 
@@ -56,10 +97,45 @@ function HomePage({ explore = false }: { explore?: boolean }) {
   const [authCaptchaToken, setAuthCaptchaToken] = useState<string | null>(null)
   const [authCaptchaKey, setAuthCaptchaKey] = useState(0)
   const [authBusy, setAuthBusy] = useState(false)
+  const heroGameTiles = useMemo(() => {
+    const iconsByGame = new Map(scripts.flatMap((script): [string, string][] => (
+      script.game_icon_url ? [[script.game_name.trim().toLowerCase(), script.game_icon_url]] : []
+    )))
+    const tiles = featuredHeroGames.map((game) => ({
+      name: game.name,
+      icon: iconsByGame.get(game.name.toLowerCase()) ?? game.icon,
+    }))
+    const includedGames = new Set(featuredHeroGames.map((game) => game.name.toLowerCase()))
+    scripts.forEach((script) => {
+      const name = script.game_name.trim()
+      const normalizedName = name.toLowerCase()
+      if (script.game_icon_url && name && !includedGames.has(normalizedName)) {
+        tiles.push({ name, icon: script.game_icon_url })
+        includedGames.add(normalizedName)
+      }
+    })
+    return tiles
+  }, [scripts])
   const setModal = (value: 'login' | 'signup' | null) => {
     setModalState(value)
     setAuthCaptchaToken(null)
     setAuthCaptchaKey((key) => key + 1)
+  }
+  const handleHeroPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse') return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = (event.clientX - bounds.left) / bounds.width
+    const y = (event.clientY - bounds.top) / bounds.height
+    event.currentTarget.style.setProperty('--hero-pointer-x', `${(x * 100).toFixed(1)}%`)
+    event.currentTarget.style.setProperty('--hero-pointer-y', `${(y * 100).toFixed(1)}%`)
+    event.currentTarget.style.setProperty('--hero-shift-x', `${((x - 0.5) * -18).toFixed(1)}px`)
+    event.currentTarget.style.setProperty('--hero-shift-y', `${((y - 0.5) * -12).toFixed(1)}px`)
+  }
+  const resetHeroPointer = (event: ReactPointerEvent<HTMLElement>) => {
+    event.currentTarget.style.setProperty('--hero-pointer-x', '50%')
+    event.currentTarget.style.setProperty('--hero-pointer-y', '50%')
+    event.currentTarget.style.setProperty('--hero-shift-x', '0px')
+    event.currentTarget.style.setProperty('--hero-shift-y', '0px')
   }
 
   useEffect(() => {
@@ -306,7 +382,16 @@ function HomePage({ explore = false }: { explore?: boolean }) {
       </header>
 
       <main>
-        <section className="hero">
+        <section className="hero" onPointerMove={!explore ? handleHeroPointerMove : undefined} onPointerLeave={!explore ? resetHeroPointer : undefined}>
+          {!explore && <div className="hero-game-wall" aria-hidden="true">
+            {heroGameTiles.map((game, index) => (
+              <div className="hero-game-tile" key={`${game.name}-${index}`}>
+                <span className="hero-game-initials">{game.name.split(/\s+/).map((word) => word[0]).slice(0, 2).join('')}</span>
+                <img src={game.icon} alt="" onError={(event) => { event.currentTarget.style.display = 'none' }} />
+                <span className="hero-game-name">{game.name}</span>
+              </div>
+            ))}
+          </div>}
           <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
           <div className="hero-inner">
             <div className="hero-copy">
