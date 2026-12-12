@@ -1,4 +1,5 @@
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant insert on public.scripts to service_role;
 
 grant select on public.profiles, public.categories, public.scripts, public.script_likes, public.comments, public.comment_likes to anon, authenticated;
 grant insert, update, delete on public.profiles, public.categories, public.scripts to authenticated;

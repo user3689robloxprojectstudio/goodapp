@@ -746,7 +746,8 @@ drop policy if exists "Admins delete profile media" on storage.objects;
 create policy "Admins delete profile media" on storage.objects
   for delete to authenticated using (bucket_id = 'profile-media' and public.is_admin());
 
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+grant insert on public.scripts to service_role;
 
 grant select on public.profiles, public.categories, public.scripts, public.script_likes, public.comments, public.comment_likes to anon, authenticated;
 grant select on public.creator_follows to anon, authenticated;

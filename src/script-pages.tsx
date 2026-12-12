@@ -34,6 +34,29 @@ type ScriptComment = { id: string; body: string; created_at: string; author: str
 type Counts = { likes: number; dislikes: number; works: number; notWorking: number }
 type ReportTarget = { commentId: string | null; label: string }
 
+const scriptAttribution = '-- This has been taken from scriptsforexe.net'
+
+function formatScriptSource(source: string) {
+  return source.trimStart().startsWith(scriptAttribution) ? source : `${scriptAttribution}\n${source}`
+}
+
+async function getEdgeFunctionErrorMessage(error: { message: string; context?: unknown }) {
+  const response = error.context
+  if (!(response instanceof Response)) return error.message
+
+  try {
+    const body: unknown = await response.clone().json()
+    if (body && typeof body === 'object') {
+      if ('error' in body && typeof body.error === 'string') return body.error
+      if ('message' in body && typeof body.message === 'string') return body.message
+    }
+  } catch {
+    return `${error.message} (HTTP ${response.status})`
+  }
+
+  return `${error.message} (HTTP ${response.status})`
+}
+
 function getVideoEmbedUrl(value: unknown) {
   if (typeof value !== 'string' || !value.trim()) return null
   try {
@@ -206,13 +229,14 @@ export function UploadPage() {
     setCaptchaKey((key) => key + 1)
     if (insertError) {
       setError(true)
+      const publishErrorMessage = await getEdgeFunctionErrorMessage(insertError)
       if (uploadedThumbnailPath) {
         const { error: cleanupError } = await supabase.storage.from('profile-media').remove([uploadedThumbnailPath])
         setStatus(cleanupError
-          ? `${insertError.message} The uploaded image could not be cleaned up: ${cleanupError.message}`
-          : insertError.message)
+          ? `${publishErrorMessage} The uploaded image could not be cleaned up: ${cleanupError.message}`
+          : publishErrorMessage)
       } else {
-        setStatus(insertError.message)
+        setStatus(publishErrorMessage)
       }
       return
     }
@@ -639,7 +663,7 @@ export function ScriptDetailPage() {
   const copySource = async () => {
     if (!script) return
     try {
-      await navigator.clipboard.writeText(script.source_code)
+      await navigator.clipboard.writeText(formatScriptSource(script.source_code))
       setStatus('Luau source copied to clipboard.')
       setError(false)
     } catch {
@@ -683,7 +707,7 @@ export function ScriptDetailPage() {
                   {videoEmbedUrl && <section className="script-video-card"><div className="script-section-title"><div><Play size={16} /><h2>Video</h2></div></div><div className="script-video-frame"><iframe src={videoEmbedUrl} title={`${script.title} video`} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></section>}
                   <section className="script-code-card">
                     <div className="script-code-toolbar"><span><Code2 size={15} /> SOURCE CODE <i>Luau</i></span><button className="page-secondary-button" onClick={copySource}><Copy size={14} /> Copy code</button></div>
-                    <pre className="script-detail-code"><code>{script.source_code}</code></pre>
+                    <pre className="script-detail-code"><code>{formatScriptSource(script.source_code)}</code></pre>
                   </section>
                   <section className="script-comments-card">
                     <div className="script-section-title"><div><MessageCircle size={17} /><h2>Comments</h2><span>{comments.length}</span></div></div>

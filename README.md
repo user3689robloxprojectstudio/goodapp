@@ -54,7 +54,7 @@ Create a Cloudflare Turnstile widget for the site's hostnames and configure its 
 supabase secrets set TURNSTILE_SECRET_KEY=<your-turnstile-secret-key>
 ```
 
-For existing projects, run [`supabase/upgrade-cloudflare-turnstile.sql`](./supabase/upgrade-cloudflare-turnstile.sql) after deploying `publish-script`. It removes direct script-insert access so publishing must pass server-side Turnstile verification; `publish-script` also checks the user's session and posting eligibility. New projects likewise omit the direct-insert policy in `supabase/schema.sql`. Turnstile is required for login, signup, and script publishing; ordinary site startup is not challenged.
+For existing projects, run [`supabase/upgrade-cloudflare-turnstile.sql`](./supabase/upgrade-cloudflare-turnstile.sql) after deploying `publish-script`. It removes direct script-insert access and grants the server role the insert permission needed by the Edge Function, so publishing must pass server-side Turnstile verification; `publish-script` also checks the user's session and posting eligibility. New projects likewise omit the direct-insert policy in `supabase/schema.sql`. Turnstile is required for login, signup, and script publishing; ordinary site startup is not challenged.
 
 If the schema has already been created and Supabase reports `permission denied for table ...`, either rerun the full schema or run [`supabase/grant-api-table-permissions.sql`](./supabase/grant-api-table-permissions.sql) in the SQL editor. These grants allow the client API roles to reach the tables; RLS policies continue to control which rows and operations each user can access.
 
