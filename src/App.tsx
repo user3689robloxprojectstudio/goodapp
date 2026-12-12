@@ -485,7 +485,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               <button className="primary-action form-submit" type="submit" disabled={authBusy || !turnstileSiteKey || !authCaptchaToken}><LogIn size={15} /> {authBusy ? 'Please wait…' : modal === 'signup' ? 'Create account' : 'Log in'}</button>
             </form>
             <p className="auth-switch">{modal === 'signup' ? 'Already have an account?' : 'New around here?'} <button onClick={() => setModal(modal === 'signup' ? 'login' : 'signup')}>{modal === 'signup' ? 'Log in' : 'Create an account'}</button></p>
-            <p className="config-hint">{isSupabaseConfigured ? 'Secure sign-in powered by Supabase.' : 'Accounts activate after connecting your Supabase project.'}</p>
+            {!isSupabaseConfigured && <p className="config-hint">Accounts activate after connecting your Supabase project.</p>}
           </section>
         </div>
       )}
