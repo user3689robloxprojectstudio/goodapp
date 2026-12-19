@@ -368,6 +368,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               setMobileMenu(false)
             }}>{item}</button>
           )}
+          <a className="nav-link page-nav-link" href="/executors">Live</a>
           <a className="nav-link page-nav-link" href="/rules">Rules</a>
           {session && <a className="nav-link page-nav-link" href="/profile">Profile</a>}
           {isAdmin && <a className="nav-link page-nav-link" href="/admin">Admin</a>}

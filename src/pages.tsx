@@ -112,6 +112,7 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
         <nav className="standalone-nav" aria-label="Main navigation">
           <a href="/home">Discover</a>
           <a href="/creators" className={current === 'creators' ? 'current' : ''}>Creators</a>
+          <a href="/executors" className={current === 'executors' ? 'current' : ''}>Live</a>
           <a href="/upload" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
           {authReady && signedIn && <a href="/dashboard" className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>Dashboard</a>}
           <a href="/rules" className={current === 'rules' ? 'current' : ''}>Rules</a>

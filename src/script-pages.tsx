@@ -5,7 +5,7 @@ import {
   FileCode2, Gamepad2, MessageCircle, Play, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, Upload, X,
 } from 'lucide-react'
 import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
-import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+import { explainSupabaseError, isSupabaseConfigured, supabase, supabaseUrl } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 
 type SessionInfo = { id: string; email?: string }
@@ -35,9 +35,70 @@ type Counts = { likes: number; dislikes: number; works: number; notWorking: numb
 type ReportTarget = { commentId: string | null; label: string }
 
 const scriptAttribution = '-- This has been taken from scriptsforexe.net'
+const liveTrackingMarker = '-- scriptsforexe.net live executor tracking'
 
-function formatScriptSource(source: string) {
-  return source.trimStart().startsWith(scriptAttribution) ? source : `${scriptAttribution}\n${source}`
+function getLiveTrackingSnippet(scriptId: string, gameId: string) {
+  if (!supabaseUrl) return ''
+  const endpoint = `${supabaseUrl}/functions/v1/script-live`
+  return `${liveTrackingMarker}
+-- Reports join, heartbeat, and leave activity for this script.
+do
+  local scriptId = "${scriptId}"
+  local expectedPlaceId = "${gameId}"
+  local endpoint = "${endpoint}"
+  local http = game:GetService("HttpService")
+  local request = syn and syn.request or http_request or request or (http and http.request)
+  local sessionId = http:GenerateGUID(false)
+  local active = tostring(game.PlaceId) == expectedPlaceId
+
+  local function send(action)
+    if not active or not request then return end
+    local payload = http:JSONEncode({
+      action = action,
+      script_id = scriptId,
+      session_id = sessionId,
+      place_id = expectedPlaceId,
+    })
+    pcall(request, {
+      Url = endpoint,
+      Method = "POST",
+      Headers = { ["Content-Type"] = "application/json" },
+      Body = payload,
+    })
+  end
+
+  if active then send("join") end
+  task.spawn(function()
+    while task.wait(30) do
+      local placeId = tostring(game.PlaceId)
+      if active and placeId ~= expectedPlaceId then
+        send("leave")
+        active = false
+      elseif not active and placeId == expectedPlaceId then
+        active = true
+        send("join")
+      elseif active then
+        send("heartbeat")
+      end
+    end
+  end)
+  pcall(function()
+    game:BindToClose(function()
+      if active then send("leave") end
+    end)
+  end)
+end`
+}
+
+function formatScriptSource(source: string, scriptId: string, gameId: string | null) {
+  const normalized = source.trimStart()
+  const body = normalized.startsWith(scriptAttribution)
+    ? normalized.slice(scriptAttribution.length).replace(/^\r?\n/, '')
+    : normalized
+  const tracking = gameId && !body.includes(liveTrackingMarker)
+    ? getLiveTrackingSnippet(scriptId, gameId)
+    : ''
+  return `${scriptAttribution}\n${tracking ? `${tracking}\n` : ''}${body}`
 }
 
 async function getEdgeFunctionErrorMessage(error: { message: string; context?: unknown }) {
@@ -663,7 +724,7 @@ export function ScriptDetailPage() {
   const copySource = async () => {
     if (!script) return
     try {
-      await navigator.clipboard.writeText(formatScriptSource(script.source_code))
+      await navigator.clipboard.writeText(formatScriptSource(script.source_code, script.id, script.game_id))
       setStatus('Luau source copied to clipboard.')
       setError(false)
     } catch {
@@ -707,7 +768,7 @@ export function ScriptDetailPage() {
                   {videoEmbedUrl && <section className="script-video-card"><div className="script-section-title"><div><Play size={16} /><h2>Video</h2></div></div><div className="script-video-frame"><iframe src={videoEmbedUrl} title={`${script.title} video`} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></section>}
                   <section className="script-code-card">
                     <div className="script-code-toolbar"><span><Code2 size={15} /> SOURCE CODE <i>Luau</i></span><button className="page-secondary-button" onClick={copySource}><Copy size={14} /> Copy code</button></div>
-                    <pre className="script-detail-code"><code>{formatScriptSource(script.source_code)}</code></pre>
+                    <pre className="script-detail-code"><code>{formatScriptSource(script.source_code, script.id, script.game_id)}</code></pre>
                   </section>
                   <section className="script-comments-card">
                     <div className="script-section-title"><div><MessageCircle size={17} /><h2>Comments</h2><span>{comments.length}</span></div></div>

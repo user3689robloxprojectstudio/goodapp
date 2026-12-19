@@ -68,6 +68,18 @@ create table if not exists public.scripts (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.script_live_sessions (
+  script_id uuid not null references public.scripts(id) on delete cascade,
+  session_id uuid not null,
+  place_id text not null check (place_id ~ '^[0-9]{1,20}$'),
+  joined_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  primary key (script_id, session_id)
+);
+
+create index if not exists script_live_sessions_recent_idx
+  on public.script_live_sessions (last_seen_at desc);
+
 create table if not exists public.script_likes (
   script_id uuid not null references public.scripts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -594,6 +606,7 @@ alter table public.profiles enable row level security;
 alter table public.creator_follows enable row level security;
 alter table public.categories enable row level security;
 alter table public.scripts enable row level security;
+alter table public.script_live_sessions enable row level security;
 alter table public.script_likes enable row level security;
 alter table public.script_feedback enable row level security;
 alter table public.saved_scripts enable row level security;
@@ -633,6 +646,10 @@ create policy "Admins manage categories" on public.categories for all using (pub
 drop policy if exists "Public scripts are readable" on public.scripts;
 create policy "Public scripts are readable" on public.scripts for select
   using (public.is_admin() or (not public.site_is_locked() and ((visibility = 'public' and moderation_status = 'active') or author_id = auth.uid())));
+
+drop policy if exists "Live executor sessions are public" on public.script_live_sessions;
+create policy "Live executor sessions are public" on public.script_live_sessions
+  for select using (not public.site_is_locked() or public.is_admin());
 drop policy if exists "Users create own scripts" on public.scripts;
 drop policy if exists "Users update own scripts" on public.scripts;
 create policy "Users update own scripts" on public.scripts for update
@@ -750,6 +767,7 @@ grant usage on schema public to anon, authenticated, service_role;
 grant insert on public.scripts to service_role;
 
 grant select on public.profiles, public.categories, public.scripts, public.script_likes, public.comments, public.comment_likes to anon, authenticated;
+grant select on public.script_live_sessions to anon, authenticated;
 grant select on public.creator_follows to anon, authenticated;
 grant insert, delete on public.creator_follows to authenticated;
 grant insert, update, delete on public.profiles, public.categories, public.scripts to authenticated;

@@ -42,6 +42,7 @@ export default defineConfig({
         privacy: resolve(root, 'privacy.html'),
         upload: resolve(root, 'upload.html'),
         script: resolve(root, 'script.html'),
+        executors: resolve(root, 'executors.html'),
       },
     },
   },
