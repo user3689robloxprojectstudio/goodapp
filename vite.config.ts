@@ -31,6 +31,7 @@ export default defineConfig({
         explore: resolve(root, 'explore.html'),
         creators: resolve(root, 'creators.html'),
         executors: resolve(root, 'executors.html'),
+        executor: resolve(root, 'executor.html'),
         dashboard: resolve(root, 'dashboard.html'),
         login: resolve(root, 'login.html'),
         profile: resolve(root, 'profile.html'),

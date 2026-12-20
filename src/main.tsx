@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import SiteModerationGuard from './SiteModerationGuard'
 import { ScriptDetailPage, UploadPage } from './script-pages'
-import { ExecutorsPage } from './executors-page'
+import { ExecutorDetailPage, ExecutorsPage } from './executors-page'
 import './styles.css'
 
 const pathname = window.location.pathname
@@ -20,6 +20,7 @@ const page = cleanPath.split('/').pop()?.toLowerCase()
 const application = page === 'upload' ? <UploadPage />
   : page === 'script' ? <ScriptDetailPage />
     : page === 'executors' ? <ExecutorsPage />
+    : page === 'executor' ? <ExecutorDetailPage />
     : <App />
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

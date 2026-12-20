@@ -19,6 +19,10 @@ function optionalBoolean(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null
 }
 
+function optionalPercentage(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'GET') return jsonResponse({ error: 'Use GET to load executor statuses.' }, 405)
@@ -40,6 +44,8 @@ Deno.serve(async (request: Request) => {
       const id = optionalString(entry._id)
       const title = optionalString(entry.title)
       if (!id || !title) return null
+      const slug = entry.slug && typeof entry.slug === 'object' && !Array.isArray(entry.slug)
+        ? entry.slug as Record<string, unknown> : null
       return {
         id,
         title,
@@ -51,6 +57,15 @@ Deno.serve(async (request: Request) => {
         detected: optionalBoolean(entry.detected),
         updateStatus: optionalBoolean(entry.updateStatus),
         website: optionalString(entry.websitelink),
+        discord: optionalString(entry.discordlink),
+        purchase: optionalString(entry.purchaselink),
+        description: optionalString(slug?.fullDescription),
+        robloxVersion: optionalString(entry.rbxversion),
+        uncPercentage: optionalPercentage(entry.uncPercentage),
+        suncPercentage: optionalPercentage(entry.suncPercentage),
+        decompiler: optionalBoolean(entry.decompiler),
+        multiInject: optionalBoolean(entry.multiInject),
+        keySystem: optionalBoolean(entry.keysystem),
       }
     })
     if (executors.some((item) => item === null)) {

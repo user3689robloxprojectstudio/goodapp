@@ -49,7 +49,7 @@ supabase functions deploy weao-executors --no-verify-jwt
 supabase secrets set RESEND_API_KEY=<your-resend-api-key>
 ```
 
-The public `weao-executors` function fetches the WEAO status API server-side with its required user agent. It does not collect executor usage or send visitor details to WEAO. WEAO may rate-limit requests; the page shows errors and allows a manual retry.
+The public `weao-executors` function fetches the WEAO status API server-side with its required user agent. Each directory entry links to `/executor?id=<executor-id>`, which shows WEAO's available description, features, statuses, and external links. It does not collect executor usage or send visitor details to WEAO. WEAO may rate-limit requests; the page shows errors and allows a manual retry. Redeploy the function when updating its returned fields.
 
 The Roblox lookup uses public endpoints; account deletion and admin email use server-side credentials only. The admin dashboard can send a plain-text email to one of the 50 most recently registered accounts at a time; the Edge Function verifies the caller's admin role, retrieves the recipient's auth email, and sends from `no-reply@scriptsforexe.net` through Resend. Set `RESEND_API_KEY` as a Supabase Edge Function secret; never expose it or the Supabase service-role key in browser code or `VITE_` variables. Account deletion permanently removes the user's account data and profile-media files.
 
