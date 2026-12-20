@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Check, Code2, FileText, ImagePlus,
-  LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
+  LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Pencil, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
 } from 'lucide-react'
 import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
@@ -1016,7 +1016,7 @@ export function ProfilePage() {
             <div className="profile-script-list">
               {rows.map((script) => <article className="profile-script-row" key={script.id}>
                 <a className="profile-script-open" href={`/script?id=${encodeURIComponent(script.id)}`}><span className="profile-script-icon"><Code2 size={18} /></span><span className="profile-script-info"><b>{script.title}</b><small>{script.game_name} · {new Date(script.created_at).toLocaleDateString()} {script.visibility === 'private' ? '· Private' : ''}</small></span><span className="profile-script-views">{Number(script.views).toLocaleString()} views</span><ArrowRight size={16} /></a>
-                {isOwner && activeTab === 'uploads' && <button className="page-danger-button" onClick={() => deleteOwnScript(script)}><Trash2 size={14} /> Delete</button>}
+                {isOwner && activeTab === 'uploads' && <><a className="page-secondary-link" href={`/upload?id=${encodeURIComponent(script.id)}`}><Pencil size={14} /> Edit</a><button className="page-danger-button" onClick={() => deleteOwnScript(script)}><Trash2 size={14} /> Delete</button></>}
               </article>)}
               {!rows.length && <div className="profile-empty">No {activeTab === 'uploads' ? 'uploads' : activeTab === 'liked' ? 'liked public scripts' : 'favorites'} to show.</div>}
             </div>

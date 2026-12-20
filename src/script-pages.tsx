@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, Bookmark, Check, Code2, Copy, Eye, Flag,
-  FileCode2, Gamepad2, MessageCircle, Play, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, Upload, X,
+  FileCode2, Gamepad2, MessageCircle, Pencil, Play, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, Upload, X,
 } from 'lucide-react'
 import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -10,6 +10,23 @@ import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 
 type SessionInfo = { id: string; email?: string }
 type Category = { id: string; name: string }
+type EditableScript = {
+  id: string
+  title: string
+  game_name: string
+  is_universal: boolean
+  game_id: string | null
+  game_url: string | null
+  game_icon_url: string | null
+  video_url: string | null
+  has_key_system: boolean
+  key_type: 'free' | 'paid'
+  description: string
+  source_code: string
+  category_id: string | null
+  visibility: 'public' | 'private'
+  thumbnail_url: string | null
+}
 type ScriptRecord = {
   id: string
   author_id: string
@@ -84,7 +101,9 @@ function getVideoEmbedUrl(value: unknown) {
 }
 
 export function UploadPage() {
+  const editId = new URLSearchParams(window.location.search).get('id')
   const [session, setSession] = useState<SessionInfo | null>(null)
+  const [editScript, setEditScript] = useState<EditableScript | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [busy, setBusy] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -92,6 +111,10 @@ export function UploadPage() {
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null)
   const [gameUrl, setGameUrl] = useState('')
   const [gameDetails, setGameDetails] = useState<{ id: string; name: string; url: string; icon: string | null } | null>(null)
+  const [isUniversal, setIsUniversal] = useState(false)
+  const [gameSelectionChanged, setGameSelectionChanged] = useState(false)
+  const [removeThumbnail, setRemoveThumbnail] = useState(false)
+  const gameLookupId = useRef(0)
   const [resolvingGame, setResolvingGame] = useState(false)
   const [hasKeySystem, setHasKeySystem] = useState(false)
   const [postingRestriction, setPostingRestriction] = useState('')
@@ -133,12 +156,35 @@ export function UploadPage() {
         if (authSession) {
           const { data: moderation, error: moderationError } = await supabase.from('account_moderation')
             .select('is_banned,posting_locked,posting_lock_reason').eq('user_id', authSession.user.id).maybeSingle()
+          if (!active) return
           if (moderationError) {
             setError(true)
             setStatus(explainSupabaseError(moderationError))
             setPostingRestriction('Your posting eligibility could not be verified. Refresh after resolving the account-status error.')
           } else if (moderation?.is_banned || moderation?.posting_locked) {
             setPostingRestriction(moderation.posting_lock_reason || 'Your account is currently restricted from posting.')
+          }
+          if (editId) {
+            const { data: existing, error: editError } = await supabase.from('scripts')
+              .select('id,title,game_name,is_universal,game_id,game_url,game_icon_url,video_url,has_key_system,key_type,description,source_code,category_id,visibility,thumbnail_url')
+              .eq('id', editId).eq('author_id', authSession.user.id).maybeSingle()
+            if (!active) return
+            if (editError) {
+              setError(true)
+              setStatus(`Could not load script: ${explainSupabaseError(editError)}`)
+            } else if (!existing) {
+              setError(true)
+              setStatus('This script is unavailable or does not belong to your account.')
+            } else {
+              const script = existing as EditableScript
+              setEditScript(script)
+              setIsUniversal(script.is_universal)
+              setHasKeySystem(script.has_key_system)
+              setGameUrl(script.game_url ?? '')
+              if (script.game_id && script.game_url) {
+                setGameDetails({ id: script.game_id, name: script.game_name, url: script.game_url, icon: script.game_icon_url })
+              }
+            }
           }
         }
       }
@@ -152,7 +198,7 @@ export function UploadPage() {
     }
     void load()
     return () => { active = false }
-  }, [])
+  }, [editId])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -165,7 +211,7 @@ export function UploadPage() {
       setStatus('Supabase is not configured.')
       return
     }
-    if (!turnstileSiteKey || !captchaToken) {
+    if (!editId && (!turnstileSiteKey || !captchaToken)) {
       setError(true)
       setStatus(!turnstileSiteKey
         ? 'Cloudflare Turnstile is not configured. Please contact the site administrator.'
@@ -177,7 +223,8 @@ export function UploadPage() {
     const hasKeySystem = form.get('has_key_system') === 'on'
     const keyType = String(form.get('key_type') ?? 'free')
     const description = String(form.get('description') ?? '').trim()
-    const sourceCode = String(form.get('source_code') ?? '').trim()
+    const sourceInput = String(form.get('source_code') ?? '')
+    const sourceCode = editScript ? sourceInput : sourceInput.trim()
     const videoUrl = String(form.get('video_url') ?? '').trim()
     const categoryId = String(form.get('category_id') ?? '')
     const visibility = String(form.get('visibility') ?? 'public')
@@ -186,16 +233,17 @@ export function UploadPage() {
       setStatus('Enter a supported YouTube or Vimeo video URL.')
       return
     }
-    if (title.length < 4 || !gameDetails || description.length < 20 || !sourceCode || !categoryId) {
+    const keepExistingGame = editScript && !editScript.is_universal && !gameSelectionChanged
+    if (title.length < 4 || (!isUniversal && !gameDetails && !keepExistingGame) || description.length < 20 || !sourceCode.trim() || !categoryId) {
       setError(true)
-      setStatus('Resolve a valid Roblox game link and complete all required fields before publishing.')
+      setStatus('Choose a universal script or resolve a valid Roblox game link, and complete all required fields.')
       return
     }
     setSubmitting(true)
     setStatus('')
     setError(false)
-    const id = crypto.randomUUID()
-    let thumbnailUrl: string | null = null
+    const id = editScript?.id ?? crypto.randomUUID()
+    let thumbnailUrl: string | null = removeThumbnail ? null : editScript?.thumbnail_url ?? null
     let uploadedThumbnailPath: string | null = null
     if (thumbnailFile) {
       const upload = await uploadProfileImage(thumbnailFile, session.id, 'script-thumbnail')
@@ -208,31 +256,33 @@ export function UploadPage() {
       thumbnailUrl = upload.url
       uploadedThumbnailPath = upload.path
     }
-    const { data: publishResult, error: insertError } = await supabase.functions.invoke('publish-script', {
-      body: {
-        captchaToken,
-        id,
-        title,
-        game_name: gameDetails.name,
-        game_id: gameDetails.id,
-        game_url: gameDetails.url,
-        game_icon_url: gameDetails.icon,
-        has_key_system: hasKeySystem,
-        key_type: keyType,
-        description,
-        source_code: sourceCode,
-        category_id: categoryId,
-        visibility,
-        thumbnail_url: thumbnailUrl,
-        video_url: videoUrl || null,
-      },
-    })
+    const scriptData = {
+      title,
+      is_universal: isUniversal,
+      game_name: isUniversal ? 'Universal' : gameDetails?.name ?? editScript?.game_name ?? '',
+      game_id: isUniversal ? null : gameDetails?.id ?? editScript?.game_id ?? null,
+      game_url: isUniversal ? null : gameDetails?.url ?? editScript?.game_url ?? null,
+      game_icon_url: isUniversal ? null : gameDetails?.icon ?? (gameDetails ? null : editScript?.game_icon_url ?? null),
+      has_key_system: hasKeySystem,
+      key_type: keyType,
+      description,
+      source_code: sourceCode,
+      category_id: categoryId,
+      visibility,
+      thumbnail_url: thumbnailUrl,
+      video_url: videoUrl || null,
+    }
+    const result = editScript
+      ? await supabase.from('scripts').update(scriptData).eq('id', editScript.id).eq('author_id', session.id).select('id').maybeSingle()
+      : await supabase.functions.invoke('publish-script', { body: { ...scriptData, captchaToken, id } })
     setSubmitting(false)
-    setCaptchaToken(null)
-    setCaptchaKey((key) => key + 1)
-    if (insertError) {
+    if (!editScript) {
+      setCaptchaToken(null)
+      setCaptchaKey((key) => key + 1)
+    }
+    if (result.error) {
       setError(true)
-      const publishErrorMessage = await getEdgeFunctionErrorMessage(insertError)
+      const publishErrorMessage = await getEdgeFunctionErrorMessage(result.error)
       if (uploadedThumbnailPath) {
         const { error: cleanupError } = await supabase.storage.from('profile-media').remove([uploadedThumbnailPath])
         setStatus(cleanupError
@@ -243,12 +293,17 @@ export function UploadPage() {
       }
       return
     }
-    if (!publishResult || typeof publishResult.id !== 'string') {
+    if (!result.data || typeof result.data.id !== 'string') {
       setError(true)
-      setStatus('The publish request returned an invalid response. Please refresh and check whether your script was published.')
+      if (editScript && uploadedThumbnailPath) {
+        const { error: cleanupError } = await supabase.storage.from('profile-media').remove([uploadedThumbnailPath])
+        setStatus(cleanupError ? `The script could not be updated, and the uploaded image could not be cleaned up: ${cleanupError.message}` : 'The script could not be updated. Refresh and try again.')
+      } else {
+        setStatus(editScript ? 'The script could not be updated. Refresh and try again.' : 'The publish request returned an invalid response. Please refresh and check whether your script was published.')
+      }
       return
     }
-    window.location.assign(`/script?id=${encodeURIComponent(publishResult.id)}`)
+    window.location.assign(`/script?id=${encodeURIComponent(result.data.id)}`)
   }
 
   const resolveGame = async () => {
@@ -268,12 +323,14 @@ export function UploadPage() {
       return
     }
     setResolvingGame(true)
+    const requestId = ++gameLookupId.current
     setGameDetails(null)
     setError(false)
     setStatus('')
     try {
       if (!supabase) throw new Error('Supabase is not configured.')
       const { data, error: lookupError } = await supabase.functions.invoke('roblox-game', { body: { placeId } })
+      if (requestId !== gameLookupId.current) return
       if (lookupError) {
         let message = lookupError.message
         if ('context' in lookupError && lookupError.context instanceof Response) {
@@ -292,10 +349,11 @@ export function UploadPage() {
         icon: data.icon ?? null,
       })
     } catch (lookupError) {
+      if (requestId !== gameLookupId.current) return
       setError(true)
       setStatus(lookupError instanceof Error ? lookupError.message : 'Could not resolve the Roblox game link.')
     } finally {
-      setResolvingGame(false)
+      if (requestId === gameLookupId.current) setResolvingGame(false)
     }
   }
 
@@ -307,29 +365,32 @@ export function UploadPage() {
           <div className="upload-page-mark"><FileCode2 size={23} /></div>
           <div>
             <span className="standalone-eyebrow">ROBLOX LUAU</span>
-            <h1>Share a script</h1>
-            <p>Publish original Luau scripts and help other creators learn and build.</p>
+            <h1>{editId ? 'Edit your script' : 'Share a script'}</h1>
+            <p>{editId ? 'Update your published resource.' : 'Publish original Luau scripts and help other creators learn and build.'}</p>
           </div>
         </header>
         {!isSupabaseConfigured ? <div className="page-notice page-notice-error">Connect Supabase to publish a resource.</div>
           : busy ? <div className="page-loading">Preparing the upload form…</div>
             : postingRestriction ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Posting is restricted</h2><p>{postingRestriction}</p></div>
               : !session ? <div className="upload-login-card"><h2>Sign in to publish</h2><p>Your scripts will be linked to your creator profile.</p><a className="page-primary-link" href="/login">Log in or sign up <ArrowRight size={15} /></a></div>
+              : editId && !editScript ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Script unavailable</h2><p>{status}</p><a className="page-secondary-link" href="/profile">Back to profile</a></div>
               : <form className="upload-page-form" onSubmit={submit}>
                 <div className="upload-form-section">
                   <div className="upload-form-heading"><span>01</span><div><h2>Resource details</h2><p>Tell creators what you made and where it fits.</p></div></div>
-                  <label>Title<input name="title" required minLength={4} maxLength={100} placeholder="e.g. Responsive inventory interface" /></label>
-                  <label className="game-link-field">Roblox game link<span className="game-link-controls"><input name="game_url" type="url" required value={gameUrl} onChange={(event) => { setGameUrl(event.target.value); setGameDetails(null) }} placeholder="https://www.roblox.com/games/..." /><button className="page-secondary-button" type="button" disabled={resolvingGame || !gameUrl.trim()} onClick={resolveGame}>{resolvingGame ? 'Looking up game…' : 'Find game'}</button></span>
+                  <label>Title<input name="title" required minLength={4} maxLength={100} defaultValue={editScript?.title ?? ''} placeholder="e.g. Responsive inventory interface" /></label>
+                  <label className="key-system-toggle"><span><input type="checkbox" checked={isUniversal} onChange={(event) => { gameLookupId.current++; setResolvingGame(false); setIsUniversal(event.target.checked); setGameSelectionChanged(true); setGameDetails(null); setGameUrl('') }} /> Universal script</span><small>Choose this if the script is not tied to one Roblox game.</small></label>
+                  {!isUniversal && <label className="game-link-field">Roblox game link<span className="game-link-controls"><input name="game_url" type="url" required={!editScript || editScript.is_universal || gameSelectionChanged} value={gameUrl} onChange={(event) => { gameLookupId.current++; setResolvingGame(false); setGameUrl(event.target.value); setGameDetails(null); setGameSelectionChanged(true) }} placeholder="https://www.roblox.com/games/..." /><button className="page-secondary-button" type="button" disabled={resolvingGame || !gameUrl.trim()} onClick={resolveGame}>{resolvingGame ? 'Looking up game…' : 'Find game'}</button></span>
                     {gameDetails && <span className="game-link-preview">{gameDetails.icon && <img src={gameDetails.icon} alt="" />}<span><b>{gameDetails.name}</b><small>Place ID: {gameDetails.id}</small></span><a href={gameDetails.url} target="_blank" rel="noreferrer">Open game</a></span>}
-                  </label>
-                  <label>Video URL (optional)<input name="video_url" type="url" placeholder="https://www.youtube.com/watch?v=..." /><small>Supports YouTube and Vimeo. The video will appear on your post.</small></label>
+                    {!gameDetails && editScript && !editScript.is_universal && !gameSelectionChanged && <small>Existing game: {editScript.game_name}. Find a game to change it.</small>}
+                  </label>}
+                  <label>Video URL (optional)<input name="video_url" type="url" defaultValue={editScript?.video_url ?? ''} placeholder="https://www.youtube.com/watch?v=..." /><small>Supports YouTube and Vimeo. The video will appear on your post.</small></label>
                   <div className="upload-form-row">
-                    <label>Category<select name="category_id" required defaultValue=""><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-                    <label>Visibility<select name="visibility" defaultValue="public"><option value="public">Public — listed in the library</option><option value="private">Private — only you can view</option></select></label>
+                    <label>Category<select name="category_id" required defaultValue={editScript?.category_id ?? ''}><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+                    <label>Visibility<select name="visibility" defaultValue={editScript?.visibility ?? 'public'}><option value="public">Public — listed in the library</option><option value="private">Private — only you can view</option></select></label>
                   </div>
                   <label className="key-system-toggle"><span><input type="checkbox" name="has_key_system" checked={hasKeySystem} onChange={(event) => setHasKeySystem(event.target.checked)} /> Script has a key system</span><small>Leave unchecked if the script does not use a key.</small></label>
-                  {hasKeySystem && <label>Key type<select name="key_type" defaultValue="free"><option value="free">Free</option><option value="paid">Paid</option></select><small>This describes the key only; the site does not process payments.</small></label>}
-                  <label>Description<textarea name="description" required minLength={20} maxLength={2000} rows={5} placeholder="Describe what the code does, how it works, and how to use it." /></label>
+                  {hasKeySystem && <label>Key type<select name="key_type" defaultValue={editScript?.key_type ?? 'free'}><option value="free">Free</option><option value="paid">Paid</option></select><small>This describes the key only; the site does not process payments.</small></label>}
+                  <label>Description<textarea name="description" required minLength={20} maxLength={2000} rows={5} defaultValue={editScript?.description ?? ''} placeholder="Describe what the code does, how it works, and how to use it." /></label>
                   <label className="upload-thumbnail-field">Cover image <small>Optional · JPG, PNG, WebP, or GIF · 5 MB max</small>
                     <input name="thumbnail_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => {
                       const file = event.currentTarget.files?.[0] ?? null
@@ -352,8 +413,9 @@ export function UploadPage() {
                       setStatus('')
                       setError(false)
                     }} />
-                    {thumbnailPreview && <span className="upload-thumbnail-preview"><img src={thumbnailPreview} alt="Selected cover image preview" /><button type="button" className="page-secondary-button" onClick={() => {
+                    {(thumbnailPreview || (!removeThumbnail && editScript?.thumbnail_url)) && <span className="upload-thumbnail-preview"><img src={thumbnailPreview ?? editScript?.thumbnail_url ?? ''} alt="Selected cover image preview" /><button type="button" className="page-secondary-button" onClick={() => {
                       setThumbnailFile(null)
+                      setRemoveThumbnail(true)
                       const input = document.querySelector<HTMLInputElement>('input[name="thumbnail_file"]')
                       if (input) input.value = ''
                     }}><X size={14} /> Remove image</button></span>}
@@ -361,11 +423,11 @@ export function UploadPage() {
                 </div>
                 <div className="upload-form-section">
                 <div className="upload-form-heading"><span>02</span><div><h2>Luau source</h2><p>Share your code with the community.</p></div></div>
-                  <label>Source code<textarea className="upload-luau-editor" name="source_code" required maxLength={50000} spellCheck={false} placeholder="-- Paste your original Luau code here" /></label>
+                  <label>Source code<textarea className="upload-luau-editor" name="source_code" required maxLength={50000} defaultValue={editScript?.source_code ?? ''} spellCheck={false} placeholder="-- Paste your original Luau code here" /></label>
                 </div>
                 {status && <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{status}</div>}
-                <TurnstileWidget key={captchaKey} onTokenChange={setCaptchaToken} />
-                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || !categories.length || !turnstileSiteKey || !captchaToken}><Upload size={15} /> {submitting ? 'Publishing…' : 'Publish resource'}</button></div>
+                {!editScript && <TurnstileWidget key={captchaKey} onTokenChange={setCaptchaToken} />}
+                <div className="upload-submit-row"><p>Only publish code you have permission to share. See the <a href="/rules">community rules</a>.</p><button className="page-primary-button" type="submit" disabled={submitting || resolvingGame || !categories.length || (!editScript && (!turnstileSiteKey || !captchaToken))}><Upload size={15} /> {submitting ? (editScript ? 'Saving…' : 'Publishing…') : editScript ? 'Save changes' : 'Publish resource'}</button></div>
               </form>}
       </section>
     </PageFrame>
@@ -701,6 +763,7 @@ export function ScriptDetailPage() {
                   </div>
                   <span className={`script-key-tag ${script.has_key_system ? script.key_type : 'none'}`}>{script.has_key_system ? `Has key · ${script.key_type === 'paid' ? 'Paid' : 'Free'}` : 'No key'}</span>
                   <span>{new Date(script.created_at).toLocaleDateString()}</span>
+                  {session?.id === script.author_id && <a className="page-secondary-link" href={`/upload?id=${encodeURIComponent(script.id)}`}><Pencil size={14} /> Edit</a>}
                   <button className="script-report-button" onClick={() => openReport({ commentId: null, label: 'this resource' })}><Flag size={14} /> Report</button>
                 </div>
               </header>

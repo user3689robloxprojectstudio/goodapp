@@ -52,6 +52,7 @@ create table if not exists public.scripts (
   title text not null check (char_length(title) between 4 and 100),
   description text not null check (char_length(description) between 20 and 2000),
   game_name text not null check (char_length(game_name) between 2 and 100),
+  is_universal boolean not null default false,
   game_id text,
   game_url text,
   game_icon_url text,
@@ -67,6 +68,11 @@ create table if not exists public.scripts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.scripts add column if not exists is_universal boolean not null default false;
+alter table public.scripts drop constraint if exists scripts_universal_game_check;
+alter table public.scripts add constraint scripts_universal_game_check
+  check (not is_universal or (game_name = 'Universal' and game_id is null and game_url is null and game_icon_url is null));
 
 create table if not exists public.script_likes (
   script_id uuid not null references public.scripts(id) on delete cascade,
@@ -638,7 +644,7 @@ drop policy if exists "Users create own scripts" on public.scripts;
 drop policy if exists "Users update own scripts" on public.scripts;
 create policy "Users update own scripts" on public.scripts for update
   using ((author_id = auth.uid() and public.can_post()) or public.is_admin())
-  with check (((author_id = auth.uid() and public.can_post()) or public.is_admin()) and (not featured or public.is_admin()));
+  with check ((author_id = auth.uid() and public.can_post()) or public.is_admin());
 drop policy if exists "Users delete own scripts" on public.scripts;
 create policy "Users delete own scripts" on public.scripts for delete using ((author_id = auth.uid() and public.can_use_account()) or public.is_admin());
 

@@ -113,15 +113,17 @@ Deno.serve(async (request: Request) => {
     id, title, game_name: gameName, game_id: gameId, game_url: gameUrl,
     game_icon_url: gameIconUrl, has_key_system: hasKeySystem, key_type: keyType,
     description, source_code: sourceCode, category_id: categoryId, visibility,
-    thumbnail_url: thumbnailUrl, video_url: videoUrl,
+    thumbnail_url: thumbnailUrl, video_url: videoUrl, is_universal: isUniversal,
   } = payload
 
   if (
     !isUuid(id) ||
     typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 100 ||
     typeof gameName !== 'string' || gameName.trim().length < 2 || gameName.trim().length > 100 ||
-    typeof gameId !== 'string' || !/^\d{1,20}$/.test(gameId) ||
-    !isRobloxGameUrl(gameUrl, gameId) ||
+    (isUniversal !== undefined && typeof isUniversal !== 'boolean') ||
+    (isUniversal === true
+      ? gameName !== 'Universal' || gameId !== null || gameUrl !== null || gameIconUrl !== null
+      : typeof gameId !== 'string' || !/^\d{1,20}$/.test(gameId) || !isRobloxGameUrl(gameUrl, gameId)) ||
     typeof hasKeySystem !== 'boolean' || !['free', 'paid'].includes(String(keyType)) ||
     typeof description !== 'string' || description.trim().length < 20 || description.trim().length > 2000 ||
     typeof sourceCode !== 'string' || sourceCode.trim().length < 1 || sourceCode.length > 50000 ||
@@ -153,6 +155,7 @@ Deno.serve(async (request: Request) => {
     author_id: userData.user.id,
     title: title.trim(),
     game_name: gameName.trim(),
+    is_universal: isUniversal === true,
     game_id: gameId,
     game_url: gameUrl,
     game_icon_url: gameIconUrl,

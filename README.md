@@ -28,6 +28,8 @@ For an existing project, run [`supabase/upgrade-script-discovery.sql`](./supabas
 
 For an existing project, run [`supabase/upgrade-script-video.sql`](./supabase/upgrade-script-video.sql) to add optional video links to scripts. Uploads accept YouTube and Vimeo URLs and embed supported videos on the script detail page.
 
+For an existing project, run [`supabase/upgrade-universal-script-editing.sql`](./supabase/upgrade-universal-script-editing.sql) after the moderation upgrade and before deploying the updated `publish-script` function and frontend. Uploaders can mark a script as universal without selecting a game. Creators can edit their own scripts from their profile or the script page, including universal status, game, source, visibility, and cover image. Editing follows the existing posting restrictions; owners cannot change moderation or featured status.
+
 For an existing project, run [`supabase/upgrade-profile-social-links.sql`](./supabase/upgrade-profile-social-links.sql) to add public profile social links and enforce case-insensitive username uniqueness. If the migration reports duplicate usernames (including names that differ only by capitalization), rename those profiles and run it again. Users can add HTTPS links for Discord, YouTube, X, Twitch, Facebook, Instagram, TikTok, and GitHub from dashboard settings.
 
 For an existing project, run [`supabase/upgrade-creator-follows.sql`](./supabase/upgrade-creator-follows.sql) to enable creator follows, follower/following counts, and row-level access policies. New projects get these from `supabase/schema.sql`.
