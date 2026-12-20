@@ -694,7 +694,7 @@ export function InfoPage() {
 }
 
 export function LegalPage({ document }: { document: LegalDocument }) {
-  const titles = { rules: 'Community rules', terms: 'Terms of service', privacy: 'Privacy policy' }
+  const titles = { rules: 'Official Platform Rules', terms: 'Terms of service', privacy: 'Privacy policy' }
   return (
     <PageFrame current={document === 'rules' ? 'rules' : ''}>
       <section className="legal-page-card">

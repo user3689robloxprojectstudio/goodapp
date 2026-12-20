@@ -621,7 +621,7 @@ a { color: inherit; text-decoration: none; }
 .legal-content { color: #b6b2be; font-size: 14px; line-height: 1.75; }
 .legal-content h3 { margin: 22px 0 7px; color: #ece8f2; font: 600 16px "Space Grotesk", sans-serif; }
 .legal-content p { margin: 9px 0; }
-.legal-content ul { padding-left: 22px; }
+.legal-content ul, .legal-content ol { padding-left: 22px; }
 .legal-content li { margin: 7px 0; }
 .legal-content a { color: #c1a8ff; text-decoration: underline; text-underline-offset: 3px; }
 .legal-updated { color: #898591; font-size: 12px; }

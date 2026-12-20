@@ -1,7 +1,7 @@
 export type LegalDocument = 'rules' | 'terms' | 'privacy'
 
 const documents: Record<LegalDocument, { title: string; updated: string }> = {
-  rules: { title: 'Community rules', updated: 'Updated December 5, 2026' },
+  rules: { title: 'Official Platform Rules', updated: 'Last Updated: 20 December 2026' },
   terms: { title: 'Terms of service', updated: 'Effective December 5, 2026' },
   privacy: { title: 'Privacy policy', updated: 'Updated December 5, 2026' },
 }
@@ -14,17 +14,113 @@ export default function LegalContent({ document }: { document: LegalDocument }) 
       <p className="legal-updated">{heading.updated}</p>
       {document === 'rules' && (
         <>
-          <p>ScriptsForExe.net is a community for sharing original Luau resources. By using the service, you agree to follow these rules.</p>
-          <h3>Share responsibly</h3>
+          <p>Welcome to scriptsforexe.net, a site where people go to share Roblox scripts, scripts and all sorts of other useful stuff.</p>
+          <p>By creating an account, uploading content or using this website you agree to abide by the rules set out below.</p>
+
+          <h3>01 — General Rules</h3>
+          <ol>
+            <li>Respect other users and staff members.</li>
+            <li>No harassment, threats, bullying or discrimination.</li>
+            <li>No spam, no flooding, no intentional disruption.</li>
+            <li>Absolutely no impersonation of developers, creators or staff.</li>
+            <li>Do not abuse any website features or in any way attempt to disrupt the operation of the platform.</li>
+            <li>Don't create multiple accounts to get around moderation actions.</li>
+          </ol>
+
+          <h3>02 — Script Uploading</h3>
+          <ol>
+            <li>Upload the scripts into the correct category.</li>
+            <li>Provide an accurate title and description.</li>
+            <li>Don't upload deliberately broken or misleading scripts.</li>
+            <li>Don't go and upload duplicate scripts to game the download system.</li>
+            <li>Do not pretend to be the author of someone else's work.</li>
+            <li>Include original creator credits where applicable.</li>
+            <li>Don't disguise malicious files as legitimate scripts.</li>
+            <li>Make sure any external download links are relevant to the upload.</li>
+            <li>Don't upload any scripts that contain any hidden malicious functionality.</li>
+          </ol>
+
+          <h3>03 — Exploits &amp; Executors</h3>
+          <ol>
+            <li>Executors and exploit related tools must be properly labelled.</li>
+            <li>Do not misrepresent compatibility or functionality.</li>
+            <li>Don't distribute malware disguised as an executor.</li>
+            <li>Don't upload credential stealers, token grabbers or account hijackers.</li>
+            <li>Don't distribute any tools designed to compromise the devices or accounts of other users.</li>
+            <li>Clearly state which tools have been discontinued or are unsupported.</li>
+            <li>Users are responsible for checking the safety and legitimacy of any external downloads.</li>
+          </ol>
+
+          <h3>04 — Credits &amp; Ownership</h3>
+          <ol>
+            <li>Respect the original authors of the scripts and tools.</li>
+            <li>Do not remove the credits to claim someone else's work.</li>
+            <li>Don't re-upload any private or leaked projects without permission.</li>
+            <li>Give appropriate attribution when adapting existing scripts.</li>
+            <li>Report any stolen content to the moderation team.</li>
+          </ol>
+
+          <h3>05 — YouTube &amp; External Links</h3>
+          <ol>
+            <li>YouTube videos must be relevant to the script or tool that has been uploaded.</li>
+            <li>Don't include any misleading tutorials or download demos.</li>
+            <li>No phishing, scam or malicious external links.</li>
+            <li>Don't use descriptions to promote unrelated websites.</li>
+            <li>External links can be removed if deemed unsafe.</li>
+          </ol>
+
+          <h3>06 — Account Safety</h3>
+          <ol>
+            <li>Never ever share your account credentials.</li>
+            <li>Don't even try to log into another user's account.</li>
+            <li>Don't distribute any private user information.</li>
+            <li>Do not attempt to circumvent website security or authentication.</li>
+            <li>Report any suspicious activity to support.</li>
+          </ol>
+
+          <h3>07 — Staff Rules</h3>
+          <p>Staff members are to follow the exact same upload rules as regular users.</p>
+          <ol>
+            <li>No special upload privileges which would allow you to circumvent the content standards.</li>
+            <li>No approving your own prohibited uploads.</li>
+            <li>Absolutely no abusing of moderation permissions.</li>
+            <li>No favouritism in the review of reports.</li>
+            <li>No leakage of any private moderation information.</li>
+            <li>All staff activity must be in accordance with platform guidelines.</li>
+            <li>Administrators may review moderation activity.</li>
+          </ol>
+          <p>Being a staff member doesn't put you above the rules.</p>
+
+          <h3>08 — Roblox &amp; Third-Party Services</h3>
+          <ol>
+            <li>Roblox scripts and exploits are used at your own risk.</li>
+            <li>Users are responsible for compliance with Roblox's applicable terms and policies.</li>
+            <li>scriptsforexe.net is an independent third party platform.</li>
+            <li>We are not affiliated with, endorsed by or in any way officially connected to Roblox Corporation.</li>
+            <li>We cannot guarantee that the uploaded scripts will work with every Roblox update/client/executor.</li>
+          </ol>
+
+          <h3>09 — Moderation &amp; Punishments</h3>
+          <p>Depending on the severity of a violation, actions may include:</p>
           <ul>
-            <li>Share work you created or have permission to publish.</li>
-            <li>Keep scripts and instructions intended for Roblox experiences you own or are authorized to develop.</li>
-            <li>Do not post personal information, harassment, threats, spam, scams, or infringing material.</li>
+            <li>Content removal.</li>
+            <li>Upload restrictions.</li>
+            <li>Official warnings.</li>
+            <li>Temporary suspension.</li>
+            <li>Permanent account termination.</li>
+            <li>Staff permission removal.</li>
           </ul>
-          <h3>Moderation</h3>
-          <p>Use the report control to flag content that appears to violate these rules. We may review, restrict, or remove content and may suspend accounts for violations. Reports should be accurate and submitted in good faith.</p>
-          <h3>Be considerate</h3>
-          <p>Give useful feedback, respect other creators, and do not misrepresent another person's work as your own.</p>
+          <p>Any attempt to upload malware, steal accounts or otherwise seriously compromise other users will result in immediate termination of your account.</p>
+
+          <h3>10 — Reporting</h3>
+          <p>If you come across stolen scripts, malicious uploads, broken links or any other rule violations, please get in touch with the moderation team.</p>
+          <p>Please provide the upload link and relevant evidence where possible.</p>
+          <p>Do not deliberately download or run any suspicious files in order to investigate them.</p>
+
+          <h3>11 — Final Agreement</h3>
+          <p>By using scriptsforexe.net, you agree to follow these rules.</p>
+          <p>We reserve the right to remove uploads, restrict accounts and update these guidelines when necessary.</p>
+          <p><strong>scriptsforexe.net</strong><br />All rights reserved.</p>
         </>
       )}
       {document === 'terms' && (
