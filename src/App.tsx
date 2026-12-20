@@ -368,7 +368,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               setMobileMenu(false)
             }}>{item}</button>
           )}
-          <a className="nav-link page-nav-link" href="/executors">Live</a>
+          <a className="nav-link page-nav-link" href="/executors">Executors</a>
           <a className="nav-link page-nav-link" href="/rules">Rules</a>
           {session && <a className="nav-link page-nav-link" href="/profile">Profile</a>}
           {isAdmin && <a className="nav-link page-nav-link" href="/admin">Admin</a>}
@@ -398,6 +398,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
           <div className="hero-inner">
             <div className="hero-copy">
+              <div className="holiday-greeting">Merry Christmas from our community</div>
               <div className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY SCRIPT LIBRARY</div>
               <h1>Roblox scripts,<br /><span>made by creators.</span></h1>
               <p className="hero-description">{communityStats

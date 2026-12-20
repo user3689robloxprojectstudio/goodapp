@@ -1,151 +1,140 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Gamepad2, Radio, Search } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Code2, RefreshCw, Search } from 'lucide-react'
 import { PageFrame } from './pages'
-import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+import { supabase } from './supabase'
 
-type LiveScript = {
+type Executor = {
   id: string
   title: string
-  game_name: string
-  game_id: string | null
-  game_icon_url: string | null
-  live_count: number
+  version: string | null
+  updatedDate: string | null
+  platform: string | null
+  cost: string | null
+  free: boolean | null
+  detected: boolean | null
+  updateStatus: boolean | null
+  website: string | null
 }
 
-const LIVE_SESSION_TTL_MS = 90 * 1000
-const LIVE_REFRESH_MS = 15 * 1000
+function safeWebsite(value: string | null) {
+  if (!value) return null
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+  } catch {
+    return null
+  }
+}
 
 export function ExecutorsPage() {
-  const [scripts, setScripts] = useState<LiveScript[]>([])
-  const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [executors, setExecutors] = useState<Executor[]>([])
+  const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
     const client = supabase
     if (!client) {
       setLoading(false)
-      setError('Connect Supabase to load live executor activity.')
+      setError('Connect Supabase to load executor statuses.')
       return
     }
-
     let active = true
     const load = async () => {
-      const cutoff = new Date(Date.now() - LIVE_SESSION_TTL_MS).toISOString()
-      const [scriptResult, sessionResult] = await Promise.all([
-        client.from('scripts')
-          .select('id,title,game_name,game_id,game_icon_url')
-          .eq('visibility', 'public')
-          .eq('moderation_status', 'active')
-          .order('featured', { ascending: false })
-          .order('views', { ascending: false })
-          .order('title'),
-        client.from('script_live_sessions')
-          .select('script_id,last_seen_at')
-          .gte('last_seen_at', cutoff),
-      ])
-
-      if (!active) return
-      const failed = scriptResult.error ?? sessionResult.error
-      if (failed) {
-        setError(explainSupabaseError(failed))
-        setLoading(false)
-        return
-      }
-
-      const counts = new Map<string, number>()
-      for (const session of sessionResult.data ?? []) {
-        counts.set(session.script_id, (counts.get(session.script_id) ?? 0) + 1)
-      }
-
-      setScripts((scriptResult.data ?? []).map((script) => ({
-        id: script.id,
-        title: script.title,
-        game_name: script.game_name,
-        game_id: script.game_id,
-        game_icon_url: script.game_icon_url,
-        live_count: counts.get(script.id) ?? 0,
-      })))
+      setLoading(true)
       setError('')
-      setLoading(false)
+      try {
+        const { data, error: requestError } = await client.functions.invoke<{ executors: Executor[] }>('weao-executors', { method: 'GET' })
+        if (!active) return
+        if (requestError) {
+          let message = requestError.message
+          if (requestError.context instanceof Response) {
+            const response = requestError.context
+            try {
+              const body: unknown = await response.clone().json()
+              if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
+                message = body.error
+              } else {
+                message = `${message} (HTTP ${response.status})`
+              }
+            } catch {
+              message = `${message} (HTTP ${response.status})`
+            }
+          }
+          if (active) setError(`Could not load WEAO statuses: ${message}`)
+          return
+        }
+        if (!data || !Array.isArray(data.executors)) {
+          setError('WEAO returned an unexpected response.')
+          return
+        }
+        setExecutors(data.executors)
+      } catch (requestError) {
+        if (active) setError(`Could not load WEAO statuses: ${requestError instanceof Error ? requestError.message : 'Network request failed.'}`)
+      } finally {
+        if (active) setLoading(false)
+      }
     }
-
     void load()
-    const timer = window.setInterval(() => void load(), LIVE_REFRESH_MS)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [])
+    return () => { active = false }
+  }, [refresh])
 
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    if (!normalized) return scripts
-    return scripts.filter((script) =>
-      script.title.toLowerCase().includes(normalized) ||
-      script.game_name.toLowerCase().includes(normalized))
-  }, [query, scripts])
-
-  const totalLive = scripts.reduce((total, script) => total + script.live_count, 0)
+    const query = search.trim().toLowerCase()
+    return executors.filter((executor) =>
+      executor.title.toLowerCase().includes(query) || (executor.platform ?? '').toLowerCase().includes(query))
+  }, [executors, search])
 
   return (
     <PageFrame current="executors">
-      <section className="executors-page">
-        <header className="executors-heading">
+      <section className="executor-directory">
+        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
+        <div className="admin-page-heading">
           <div>
-            <span className="standalone-eyebrow"><Radio size={13} /> LIVE EXECUTORS</span>
-            <h1>Live in executors</h1>
-            <p>See which public scripts are currently active and how many executor sessions are running each one.</p>
+            <span className="standalone-eyebrow"><Code2 size={14} /> WEAO STATUS DIRECTORY</span>
+            <h1>Executors</h1>
+            <p>Browse executor information and statuses reported by WEAO.</p>
           </div>
-          <div className="executors-total">
-            <span>Active now</span>
-            <strong>{totalLive.toLocaleString()}</strong>
-            <small>Live sessions</small>
-          </div>
-        </header>
-
-        <div className="executors-toolbar">
-          <label>
-            <Search size={15} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search scripts or games"
-              aria-label="Search live scripts"
-            />
-          </label>
-          <span><i /> Updates every 15 seconds</span>
+          <button className="page-secondary-button" type="button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>
+            <RefreshCw size={14} /> Refresh
+          </button>
         </div>
-
-        {loading ? <div className="page-loading">Loading live executor activity…</div>
-          : error ? <div className="page-notice page-notice-error">{error}</div>
-            : filtered.length ? <div className="executors-grid">
-              {filtered.map((script) => (
-                <article className="executor-card" key={script.id}>
-                  <div className="executor-card-top">
-                    <span className="executor-card-icon">
-                      {script.game_icon_url
-                        ? <img src={script.game_icon_url} alt="" />
-                        : <Gamepad2 size={21} />}
-                    </span>
-                    <span className={`executor-live ${script.live_count ? 'is-live' : ''}`}>
-                      <i /> {script.live_count ? 'Live' : 'No activity'}
-                    </span>
-                  </div>
-                  <a className="executor-card-title" href={`/script?id=${encodeURIComponent(script.id)}`}>{script.title}</a>
-                  <p><Gamepad2 size={13} /> {script.game_name}</p>
-                  <div className="executor-card-count">
-                    <strong>{script.live_count.toLocaleString()}</strong>
-                    <span>{script.live_count === 1 ? 'executor session' : 'executor sessions'}</span>
-                  </div>
-                  <div className="executor-card-foot">
-                    <span>{script.game_id ? `Place ID ${script.game_id}` : 'Game place unavailable'}</span>
-                    <a href={`/script?id=${encodeURIComponent(script.id)}`}>View script</a>
-                  </div>
-                </article>
-              ))}
-            </div>
-              : <div className="profile-empty">No scripts match your search.</div>}
+        <p className="executor-disclaimer">Data from <a href="https://weao.xyz/" target="_blank" rel="noopener noreferrer">WEAO <ArrowUpRight size={12} /></a>. Statuses are third-party reports, not a guarantee of safety or compatibility. External sites and downloads are not verified by us.</p>
+        <label className="creator-search">
+          <Search size={18} />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search executors or platforms..." aria-label="Search executors or platforms" />
+        </label>
+        {loading ? <div className="page-loading">Loading WEAO statuses…</div>
+          : error ? <div className="page-notice page-notice-error" role="alert">{error}</div>
+            : filtered.length ? <>
+              <p className="executor-results">Showing {filtered.length} of {executors.length} executors</p>
+              <div className="executor-directory-grid">
+                {filtered.map((executor) => {
+                  const website = safeWebsite(executor.website)
+                  return <article className="executor-directory-card" key={executor.id}>
+                    <div className="executor-directory-card-heading">
+                      <span className="executor-directory-icon"><Code2 size={19} /></span>
+                      <div><h2>{executor.title}</h2><span>{executor.platform ?? 'Platform unknown'}</span></div>
+                    </div>
+                    <div className="executor-statuses">
+                      <span className={executor.updateStatus === true ? 'executor-status-good' : 'executor-status-neutral'}>
+                        {executor.updateStatus === true ? 'Reported updated' : executor.updateStatus === false ? 'Reported outdated' : 'Update status unknown'}
+                      </span>
+                      <span className={executor.detected === true ? 'executor-status-warning' : 'executor-status-neutral'}>
+                        {executor.detected === true ? 'Reported detected' : executor.detected === false ? 'Reported not detected' : 'Detection unknown'}
+                      </span>
+                    </div>
+                    <dl>
+                      <div><dt>Version</dt><dd>{executor.version ?? 'Unknown'}</dd></div>
+                      <div><dt>Price</dt><dd>{executor.cost ?? (executor.free === true ? 'Free' : executor.free === false ? 'Paid' : 'Unknown')}</dd></div>
+                      <div><dt>Last updated</dt><dd>{executor.updatedDate ?? 'Unknown'}</dd></div>
+                    </dl>
+                    {website && <a className="executor-website" href={website} target="_blank" rel="noopener noreferrer">Visit website <ArrowUpRight size={13} /></a>}
+                  </article>
+                })}
+              </div>
+            </> : <div className="profile-empty">{executors.length ? 'No executors match your search.' : 'WEAO returned no executors.'}</div>}
       </section>
     </PageFrame>
   )

@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Vite serves clean routes at `/` (or `/home`), `/explore`, `/creators`, `/executors`, `/login`, `/completed`, `/info`, `/reset-password`, `/dashboard`, `/profile`, `/upload`, `/script?id=<script-id>`, `/admin`, `/ban`, `/warn`, `/lockdown`, `/rules`, `/terms`, and `/privacy`. Legacy `.html` URLs normalize in the browser to their clean equivalents. For production static hosting, configure a fallback that serves `/index.html` for these extensionless routes. The home page shows 50 scripts, while Explore searches the larger library, ranked by admin-selected trending status and views. Creators lets users search public profiles and follow or unfollow creators. The signed-in dashboard links to uploads, the admin panel when authorized, profile and account security settings, and account deletion. Script detail URLs use a shared route with a unique script ID; new uploads redirect to their own detail URL. There is no bundled or fabricated script content. Until Supabase is configured, the library shows an empty state and explains what is needed to load real public scripts.
+Vite serves clean routes at `/` (or `/home`), `/explore`, `/creators`, `/executors`, `/login`, `/completed`, `/info`, `/reset-password`, `/dashboard`, `/profile`, `/upload`, `/script?id=<script-id>`, `/admin`, `/ban`, `/warn`, `/lockdown`, `/rules`, `/terms`, and `/privacy`. Legacy `.html` URLs normalize in the browser to their clean equivalents. For production static hosting, configure a fallback that serves `/index.html` for these extensionless routes. The home page shows 50 scripts, while Explore searches the larger library, ranked by admin-selected trending status and views. Creators lets users search public profiles and follow or unfollow creators. Executors displays third-party status information from WEAO, not a guarantee of safety. The signed-in dashboard links to uploads, the admin panel when authorized, profile and account security settings, and account deletion. Script detail URLs use a shared route with a unique script ID; new uploads redirect to their own detail URL. There is no bundled or fabricated script content. Until Supabase is configured, the library shows an empty state and explains what is needed to load real public scripts.
 
 ## Connect Supabase
 
@@ -36,7 +36,7 @@ For an existing project, run [`supabase/upgrade-global-announcement.sql`](./supa
 
 For an existing project, run [`supabase/upgrade-email-confirmation-onboarding.sql`](./supabase/upgrade-email-confirmation-onboarding.sql) after the other schema upgrades. It delays profile creation until email confirmation, hides incomplete profiles from public creator listings, and enables the profile setup page.
 
-For an existing project, run [`supabase/upgrade-live-executors.sql`](./supabase/upgrade-live-executors.sql) to add live executor-session storage and public read access. Deploy the `script-live` Edge Function so copied script code can report join, heartbeat, and leave activity. Live sessions expire after 90 seconds without a heartbeat.
+If live executor tracking was previously installed, [`supabase/upgrade-remove-live-executors.sql`](./supabase/upgrade-remove-live-executors.sql) removes its session table and all stored session data. Delete the `script-live` Edge Function from the Supabase dashboard or with `supabase functions delete script-live` if it was deployed. Previously copied scripts are not changed automatically.
 
 Deploy the Edge Functions from a Supabase CLI session linked to your project:
 
@@ -44,10 +44,12 @@ Deploy the Edge Functions from a Supabase CLI session linked to your project:
 supabase functions deploy roblox-game
 supabase functions deploy delete-account
 supabase functions deploy publish-script
-supabase functions deploy script-live
 supabase functions deploy admin-send-email
+supabase functions deploy weao-executors --no-verify-jwt
 supabase secrets set RESEND_API_KEY=<your-resend-api-key>
 ```
+
+The public `weao-executors` function fetches the WEAO status API server-side with its required user agent. It does not collect executor usage or send visitor details to WEAO. WEAO may rate-limit requests; the page shows errors and allows a manual retry.
 
 The Roblox lookup uses public endpoints; account deletion and admin email use server-side credentials only. The admin dashboard can send a plain-text email to one of the 50 most recently registered accounts at a time; the Edge Function verifies the caller's admin role, retrieves the recipient's auth email, and sends from `no-reply@scriptsforexe.net` through Resend. Set `RESEND_API_KEY` as a Supabase Edge Function secret; never expose it or the Supabase service-role key in browser code or `VITE_` variables. Account deletion permanently removes the user's account data and profile-media files.
 
