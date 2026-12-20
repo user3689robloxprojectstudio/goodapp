@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Code2, RefreshCw, Search } from 'lucide-react'
 import { PageFrame } from './pages'
+import RobloxVersions from './RobloxVersions'
 import { supabase } from './supabase'
 
 type Executor = {
@@ -121,7 +122,7 @@ export function ExecutorsPage() {
   }, [executors, search])
 
   return (
-    <PageFrame current="executors">
+    <PageFrame current="executors" headerContent={<RobloxVersions />}>
       <section className="executor-directory">
         <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         <div className="admin-page-heading">

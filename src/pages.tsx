@@ -5,7 +5,6 @@ import {
   LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
 } from 'lucide-react'
 import LegalContent from './LegalContent'
-import RobloxVersions from './RobloxVersions'
 import type { LegalDocument } from './LegalContent'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
@@ -59,7 +58,7 @@ function profileUpdateErrorMessage(error: { code?: string; message: string }) {
   return error.message
 }
 
-export function PageFrame({ children, current }: { children: ReactNode; current: string }) {
+export function PageFrame({ children, current, headerContent }: { children: ReactNode; current: string; headerContent?: ReactNode }) {
   const isAdmin = useIsAdmin()
   const [signedIn, setSignedIn] = useState(false)
   const [authReady, setAuthReady] = useState(false)
@@ -126,7 +125,7 @@ export function PageFrame({ children, current }: { children: ReactNode; current:
               ? <button className="standalone-action" type="button" onClick={signOut}><LogOut size={15} /> Log out</button>
               : <a className="standalone-action" href="/login"><LogIn size={15} /> Log in</a>}
       </header>
-      <RobloxVersions />
+      {headerContent}
       {authMessage && <div className="standalone-auth-status" role="alert">{authMessage}</div>}
       <main className="standalone-main">{children}</main>
       <footer className="standalone-footer">
