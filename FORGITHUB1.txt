@@ -1,0 +1,20 @@
+Disclaimer & Terms of Use for Github Staff!
+
+For Educational and Research Purposes Only
+The information, PoC code, tools, materials etc. provided on [Website Name] (and the associated GitHub repos) are all provided for educational, academic and authorised cybersecurity research purposes only.
+
+1. Authorized Use Only
+
+You agree to use the materials provided on this site only in environments where you have explicit written authorisation from the system owner (e.g. local VMS, an explicitly authorised penetration test, a designated CTF).
+
+2. Prohibition of Unlawful Activity
+
+Accessing, testing or exploiting computer systems, networks or data without authorisation is illegal under a range of laws including but not limited to the Computer Misuse Act 1990 (UK), the Computer Fraud and Abuse Act (US) and the equivalent international legislation. The authors of this website make it very clear that the materials on this site are not to be used for any malicious, unauthorised or illegal purposes.
+
+3. No Warranty & Limitation of Liability
+
+All code, scripts and documentation is provided "AS IS" without any warranty of any kind, express or implied. In no event shall the authors, contributors or hosting providers be held liable for any direct, indirect, incidental or consequential damages, any claims, legal actions or losses whatsoever arising from the misuse or inability to use the information provided on this site.
+
+4. User Responsibility
+
+By accessing this site or downloading any of the associated files you confirm that you are solely responsible for your actions and for compliance with all applicable local, national and international laws.
