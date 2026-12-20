@@ -237,12 +237,14 @@ a { color: inherit; text-decoration: none; }
 .script-card:hover .card-art::after { transform: scale(1.28); opacity: .38; }
 .art-glow { position: absolute; width: 93px; height: 76px; border: 1px solid var(--accent-border); border-radius: 17px; transform: rotate(30deg); opacity: .45; box-shadow: 0 0 35px var(--glow), inset 0 0 22px var(--glow); }
 .art-glyph { z-index: 1; color: var(--accent); font: 400 44px "Space Grotesk", sans-serif; text-shadow: 0 0 24px var(--glow); }
-.art-top { position: absolute; z-index: 2; top: 9px; left: 9px; right: 9px; display: flex; justify-content: space-between; }
-.tag { display: inline-flex; align-items: center; padding: 4px 6px; border: 1px solid #ffffff14; border-radius: 5px; background: #15141bd9; color: #c2bacd; font-size: 7px; font-weight: 500; }
-.verified { display: inline-flex; align-items: center; gap: 4px; color: #aeb9d1; font-size: 7px; }
-.verified svg { color: #9b8cff; }
-.art-game { position: absolute; z-index: 2; bottom: 9px; left: 10px; display: inline-flex; align-items: center; gap: 5px; color: #a29da9; font-size: 8px; }
-.art-game svg { color: #8270ad; }
+.art-top { position: absolute; z-index: 2; top: 9px; left: 9px; right: 9px; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.tag, .verified, .art-game { border: 1px solid #ffffff26; border-radius: 5px; background: #17131f; color: #f5f1ff; font: 600 12px/1.2 "Space Grotesk", sans-serif; }
+.tag { min-width: 0; max-width: 55%; overflow: hidden; padding: 5px 7px; text-overflow: ellipsis; white-space: nowrap; }
+.verified { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; white-space: nowrap; }
+.verified svg { color: #c9b8ff; }
+.art-game { position: absolute; z-index: 2; bottom: 9px; left: 10px; max-width: calc(100% - 20px); display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; text-align: left; }
+.art-game svg { flex-shrink: 0; color: #c9b8ff; }
+.art-game span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .accent-lavender { --accent: #c6adff; --glow: #9c70f9; --accent-border: #b498f25e; }
 .accent-blue { --accent: #91baff; --glow: #588bf2; --accent-border: #85b3fe52; }
 .accent-orange { --accent: #ffc18c; --glow: #e58b50; --accent-border: #f8b17a50; }
@@ -275,6 +277,8 @@ a { color: inherit; text-decoration: none; }
 .list-view { grid-template-columns: 1fr; gap: 9px; }
 .list-view .script-card { display: grid; grid-template-columns: 155px minmax(0, 1fr); }
 .list-view .card-art { height: 100%; min-height: 142px; border-right: 1px solid #ffffff0b; border-bottom: 0; }
+.list-view .art-top { left: 6px; right: 6px; flex-direction: column; gap: 4px; }
+.list-view .tag { max-width: 100%; }
 .list-view .card-body { padding: 12px 15px; }
 .list-view .card-desc { height: auto; max-width: 540px; margin: 5px 0 8px; }
 .list-view .card-foot { margin-top: 8px; padding-top: 7px; }
@@ -488,10 +492,8 @@ a { color: inherit; text-decoration: none; }
   .card-art { height: 94px; }
   .art-glyph { font-size: 37px; }
   .art-top { top: 7px; left: 6px; right: 6px; }
-  .tag { padding: 4px 5px; font-size: 6px; }
-  .verified { gap: 2px; font-size: 6px; }
-  .verified svg { width: 12px; }
-  .art-game { bottom: 7px; left: 7px; font-size: 7px; }
+  .tag, .verified, .art-game { font-size: 11px; }
+  .art-game { bottom: 7px; left: 7px; }
   .card-body { padding: 9px 8px 8px; }
   .card-title { font-size: 10px; }
   .card-desc { height: 29px; margin: 5px 0 8px; font-size: 8px; line-height: 1.55; }
@@ -584,9 +586,7 @@ a { color: inherit; text-decoration: none; }
 .script-grid { gap: 16px; }
 .card-art { height: 138px; }
 .art-top { top: 11px; left: 11px; right: 11px; }
-.tag { padding: 5px 7px; font-size: 9px; }
-.verified { gap: 5px; font-size: 9px; }
-.art-game { bottom: 11px; left: 12px; gap: 6px; font-size: 10px; }
+.art-game { bottom: 11px; left: 12px; gap: 6px; }
 .card-body { padding: 14px 14px 12px; }
 .card-title { font-size: 15px; }
 .card-desc { height: 37px; margin: 8px 0 13px; font-size: 11px; }
@@ -775,8 +775,6 @@ a { color: inherit; text-decoration: none; }
   .card-desc { height: 33px; font-size: 9px; }
   .card-author { font-size: 8px; }
   .card-stats, .card-stats > button { font-size: 8px; }
-  .tag, .verified { font-size: 7px; }
-  .art-game { font-size: 8px; }
   .catalog-foot { font-size: 8px; }
   .catalog-foot button { font-size: 8px; }
   .community-banner { grid-template-columns: 81px minmax(0, 1fr) 78px; }

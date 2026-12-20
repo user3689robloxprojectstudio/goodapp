@@ -336,7 +336,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
       <button className={`card-art ${script.thumbnail_url ? 'has-thumbnail' : ''}`} onClick={() => openScript(script)} aria-label={`View ${script.title}`}>
         {script.thumbnail_url || script.game_icon_url ? <img className="card-thumbnail" src={script.thumbnail_url ?? script.game_icon_url ?? ''} alt="" /> : <><div className="art-glow" /><span className="art-glyph">{script.glyph}</span></>}
         <div className="art-top"><span className="tag">{script.category}</span>{script.featured && <span className="verified"><TrendingUp size={13} /> Trending</span>}</div>
-        <span className="art-game"><Gamepad2 size={13} /> {script.game_name}</span>
+        <span className="art-game" title={script.game_name}><Gamepad2 size={13} /><span>{script.game_name}</span></span>
       </button>
       <div className="card-body">
         <button className="card-title" onClick={() => openScript(script)}>{script.title}</button>
