@@ -10,6 +10,7 @@ import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
+import { showCookieSettings } from './cookie-consent'
 
 type Script = {
   id: string
@@ -419,6 +420,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
             }}>{item}</button>
           )}
           <a className="nav-link page-nav-link" href="/executors">Executors</a>
+          <a className="nav-link page-nav-link" href="/obfuscator">Obfuscator</a>
           <a className="nav-link page-nav-link" href="/rules">Rules</a>
           {session && <a className="nav-link page-nav-link" href="/profile">Profile</a>}
           {isAdmin && <a className="nav-link page-nav-link" href="/admin">Admin</a>}
@@ -512,9 +514,9 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           </div>
         </div>
         <div className="footer-links">
-          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/creators">Creators</a></div>
+          <div><b>EXPLORE</b><button onClick={goToScripts}>Browse scripts</button><a href="/creators">Creators</a><a href="/obfuscator">Obfuscator</a></div>
           <div><b>COMMUNITY</b><a href="/home">About us</a><a href="/rules">Community rules</a><a href="https://scriptsforexe-net-1.betteruptime.com/" target="_blank" rel="noreferrer">Service status</a></div>
-          <div><b>LEGAL</b><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><a href="/rules">Responsible use</a></div>
+          <div><b>LEGAL</b><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><button type="button" onClick={showCookieSettings}>Cookie Settings</button><a href="/rules">Responsible use</a></div>
         </div>
         <div className="footer-bottom"><span>© 2026 ScriptsForExe.net. Built with love from HyperCheat ❤️.</span><span>Not affiliated with Roblox Corporation.</span></div>
       </footer>

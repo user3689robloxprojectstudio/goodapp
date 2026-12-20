@@ -4,7 +4,19 @@ import App from './App'
 import SiteModerationGuard from './SiteModerationGuard'
 import { ScriptDetailPage, UploadPage } from './script-pages'
 import { ExecutorDetailPage, ExecutorsPage } from './executors-page'
+import { ObfuscatorPage } from './obfuscator-page'
+import { startCookieConsent } from './cookie-consent'
+import 'vanilla-cookieconsent/dist/cookieconsent.css'
 import './styles.css'
+
+void startCookieConsent().catch((error: unknown) => {
+  console.error('Cookie consent could not be started:', error)
+  const notice = document.createElement('div')
+  notice.className = 'cookie-consent-error'
+  notice.setAttribute('role', 'alert')
+  notice.textContent = 'Cookie settings could not be loaded. Advertising is disabled; please refresh the page.'
+  document.body.appendChild(notice)
+})
 
 const pathname = window.location.pathname
 let cleanPath = pathname
@@ -21,6 +33,7 @@ const application = page === 'upload' ? <UploadPage />
   : page === 'script' ? <ScriptDetailPage />
     : page === 'executors' ? <ExecutorsPage />
     : page === 'executor' ? <ExecutorDetailPage />
+    : page === 'obfuscator' ? <ObfuscatorPage />
     : <App />
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

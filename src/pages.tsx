@@ -8,6 +8,7 @@ import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
+import { showCookieSettings } from './cookie-consent'
 
 type SessionInfo = { id: string; email?: string }
 const socialPlatforms = [
@@ -113,6 +114,7 @@ export function PageFrame({ children, current, headerContent }: { children: Reac
           <a href="/home">Discover</a>
           <a href="/creators" className={current === 'creators' ? 'current' : ''}>Creators</a>
           <a href="/executors" className={current === 'executors' ? 'current' : ''}>Executors</a>
+          <a href="/obfuscator" className={current === 'obfuscator' ? 'current' : ''}>Obfuscator</a>
           <a href="/upload" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
           {authReady && signedIn && <a href="/dashboard" className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>Dashboard</a>}
           <a href="/rules" className={current === 'rules' ? 'current' : ''}>Rules</a>
@@ -130,7 +132,7 @@ export function PageFrame({ children, current, headerContent }: { children: Reac
       <main className="standalone-main">{children}</main>
       <footer className="standalone-footer">
         <span>© 2026 ScriptsForExe.net Built with love from HyperCheat ❤️</span>
-        <div><a href="/rules">Community rules</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="https://scriptsforexe-net-1.betteruptime.com/" target="_blank" rel="noreferrer">Service status</a></div>
+        <div><a href="/rules">Community rules</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><button type="button" onClick={showCookieSettings}>Cookie Settings</button><a href="https://scriptsforexe-net-1.betteruptime.com/" target="_blank" rel="noreferrer">Service status</a></div>
       </footer>
     </div>
   )

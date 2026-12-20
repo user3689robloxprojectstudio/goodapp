@@ -9,6 +9,7 @@
     { "source": "/creators", "destination": "/creators.html" },
     { "source": "/executors", "destination": "/executors.html" },
     { "source": "/executor", "destination": "/executor.html" },
+    { "source": "/obfuscator", "destination": "/obfuscator.html" },
     { "source": "/dashboard", "destination": "/dashboard.html" },
     { "source": "/login", "destination": "/login.html" },
     { "source": "/profile", "destination": "/profile.html" },

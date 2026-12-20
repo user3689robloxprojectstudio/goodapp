@@ -1,0 +1,94 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const test = require('node:test')
+const vm = require('node:vm')
+const ts = require('typescript')
+
+function createConsent(pathname = '/') {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'cookie-consent.ts'), 'utf8')
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const scripts = []
+  let config
+  let adsAllowed = false
+  let reloads = 0
+  let preferencesOpened = 0
+  const cookieConsent = {
+    run: (value) => { config = value; return Promise.resolve() },
+    acceptedCategory: (category) => category === 'ads' && adsAllowed,
+    showPreferences: () => { preferencesOpened++ },
+  }
+  const context = {
+    exports: {},
+    require: () => cookieConsent,
+    window: { location: { pathname, reload: () => { reloads++ } } },
+    document: {
+      getElementById: (id) => scripts.find((script) => script.id === id) ?? null,
+      createElement: () => ({}),
+      head: { appendChild: (script) => { scripts.push(script) } },
+    },
+    console,
+  }
+  vm.runInNewContext(code, context)
+  context.exports.startCookieConsent()
+  return {
+    config,
+    scripts,
+    setAdsAllowed: (value) => { adsAllowed = value },
+    getReloads: () => reloads,
+    showCookieSettings: context.exports.showCookieSettings,
+    getPreferencesOpened: () => preferencesOpened,
+  }
+}
+
+test('requires a choice and loads ads only after advertising consent', () => {
+  const consent = createConsent()
+  assert.equal(consent.config.categories.necessary.enabled, true)
+  assert.equal(consent.config.categories.necessary.readOnly, true)
+  assert.equal(consent.config.categories.ads.enabled, undefined)
+  assert.ok(consent.config.language.translations.en.consentModal.acceptNecessaryBtn)
+
+  consent.config.onConsent()
+  assert.equal(consent.scripts.length, 0)
+  consent.setAdsAllowed(true)
+  consent.config.onChange({ changedCategories: ['ads'] })
+  consent.config.onConsent()
+  assert.equal(consent.scripts.length, 1)
+  assert.match(consent.scripts[0].src, /^https:\/\/pagead2\.googlesyndication\.com\//)
+})
+
+test('only loads ads on the original content pages', () => {
+  for (const pathname of ['/', '/home', '/index.html', '/explore', '/creators.html', '/script']) {
+    const consent = createConsent(pathname)
+    consent.setAdsAllowed(true)
+    consent.config.onConsent()
+    assert.equal(consent.scripts.length, 1, pathname)
+  }
+  for (const pathname of ['/upload', '/privacy', '/executors', '/admin']) {
+    const consent = createConsent(pathname)
+    consent.setAdsAllowed(true)
+    consent.config.onConsent()
+    assert.equal(consent.scripts.length, 0, pathname)
+  }
+  assert.equal(createConsent('/privacy.html').config.autoShow, false)
+  assert.equal(createConsent('/home').config.autoShow, true)
+})
+
+test('withdrawal reloads a page with loaded ads and settings reopen', () => {
+  const consent = createConsent('/script')
+  consent.setAdsAllowed(true)
+  consent.config.onConsent()
+  consent.config.onChange({ changedCategories: ['analytics'] })
+  assert.equal(consent.getReloads(), 0)
+  consent.setAdsAllowed(false)
+  consent.config.onChange({ changedCategories: ['ads'] })
+  assert.equal(consent.getReloads(), 1)
+  consent.showCookieSettings()
+  assert.equal(consent.getPreferencesOpened(), 1)
+
+  const noAds = createConsent('/privacy')
+  noAds.config.onChange({ changedCategories: ['ads'] })
+  assert.equal(noAds.getReloads(), 0)
+})

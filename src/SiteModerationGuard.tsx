@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AlertTriangle, Check, Heart, LockKeyhole, Megaphone } from 'lucide-react'
 import { explainSupabaseError, supabase } from './supabase'
+import { showCookieSettings } from './cookie-consent'
 
 type PendingWarning = { id: string; reason: string; created_at: string }
 type PendingGoodMessage = { id: string; message: string; created_at: string }
@@ -242,13 +243,13 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
   const isAuthRecoveryPage = window.location.pathname.toLowerCase().endsWith('/reset-password')
   if (accessError || lockdownError) {
     const message = accessError || lockdownError
-    return <main className="moderation-block-screen"><div><AlertTriangle size={25} /><h1>Account status unavailable</h1><p>{message}</p><button className="page-primary-button" onClick={() => { setAccessError(''); setLockdownError(''); setRetryKey((key) => key + 1) }}>Retry check</button></div></main>
+    return <main className="moderation-block-screen"><div><AlertTriangle size={25} /><h1>Account status unavailable</h1><p>{message}</p><button className="page-primary-button" onClick={() => { setAccessError(''); setLockdownError(''); setRetryKey((key) => key + 1) }}>Retry check</button><button className="page-secondary-button" type="button" onClick={showCookieSettings}>Cookie Settings</button></div></main>
   }
   if (lockdownMessage) {
-    return <><GlobalAnnouncement message={announcementMessage} error={announcementError} /><main className="site-lockdown-screen"><section><LockKeyhole size={28} /><span>SCRIPTSFOREXE.NET</span><h1>Temporarily unavailable</h1><p>{lockdownMessage}</p><small>The site team is working to restore access.</small><a className="page-secondary-link" href="/login">Administrator sign in</a></section></main></>
+    return <><GlobalAnnouncement message={announcementMessage} error={announcementError} /><main className="site-lockdown-screen"><section><LockKeyhole size={28} /><span>SCRIPTSFOREXE.NET</span><h1>Temporarily unavailable</h1><p>{lockdownMessage}</p><small>The site team is working to restore access.</small><a className="page-secondary-link" href="/login">Administrator sign in</a><button className="page-secondary-button" type="button" onClick={showCookieSettings}>Cookie Settings</button></section></main></>
   }
   if (blockedReason && !isLoginPage && !isAuthRecoveryPage) {
-    return <main className="moderation-block-screen"><div><LockKeyhole size={25} /><h1>Account access blocked</h1><p>{blockedReason}</p><p>Contact the site administrators if you believe this is a mistake.</p><a className="page-primary-link" href="/login">Go to sign in</a></div></main>
+    return <main className="moderation-block-screen"><div><LockKeyhole size={25} /><h1>Account access blocked</h1><p>{blockedReason}</p><p>Contact the site administrators if you believe this is a mistake.</p><a className="page-primary-link" href="/login">Go to sign in</a><button className="page-secondary-button" type="button" onClick={showCookieSettings}>Cookie Settings</button></div></main>
   }
 
   return (
