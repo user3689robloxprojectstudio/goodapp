@@ -78,6 +78,13 @@ a { color: inherit; text-decoration: none; }
 .signout-button { position: absolute; top: 32px; right: 0; display: none; padding: 8px 12px; color: #bcbac4; background: #17171d; border: 1px solid var(--stroke); border-radius: 7px; font-size: 11px; white-space: nowrap; }
 .user-menu:hover .signout-button, .user-menu:focus-within .signout-button { display: block; }
 .mobile-toggle { display: none; border: 0; padding: 6px; background: transparent; color: #c1becb; }
+.roblox-versions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px 18px; padding: 18px 5% 9px; color: #aaa4b2; font-size: 10px; line-height: 1.5; }
+.roblox-versions-label { display: inline-flex; align-items: center; gap: 6px; color: #c7b9ee; font-size: 9px; font-weight: 700; letter-spacing: .5px; }
+.roblox-version { overflow-wrap: anywhere; }
+.roblox-version b { color: #ded8e8; font-weight: 600; }
+.roblox-versions > a, .roblox-versions-error button { color: #c1a8ff; }
+.roblox-versions-error { color: #efb6ba; }
+.roblox-versions-error button { border: 0; padding: 0 0 0 5px; background: none; text-decoration: underline; }
 
 .hero { position: relative; overflow: hidden; min-height: 0; border-bottom: 1px solid #ffffff0a; background: radial-gradient(ellipse at 50% 25%, #171121 0%, #0c0b10 48%, #09090b 82%); }
 .hero-inner { width: min(1110px, 89.5%); margin: 0 auto; position: relative; z-index: 2; display: block; min-height: 0; padding: 47px 0 39px; }

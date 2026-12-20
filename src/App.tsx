@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { AdminPage, CompletedPage, DashboardPage, InfoPage, LegalPage, LoginPage, PageFrame, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
 import { CreatorsPage } from './creators-page'
+import RobloxVersions from './RobloxVersions'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
@@ -384,6 +385,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
         <button className="mobile-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X size={21} /> : <Menu size={21} />}</button>
       </header>
 
+      <RobloxVersions />
       <main>
         <section className="hero" onPointerMove={!explore ? handleHeroPointerMove : undefined} onPointerLeave={!explore ? resetHeroPointer : undefined}>
           {!explore && <div className="hero-game-wall" aria-hidden="true">
