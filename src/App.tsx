@@ -78,6 +78,56 @@ function niceCount(value: number) {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value)
 }
 
+function HeroTypingText() {
+  const phrase = 'made by creators.'
+  const [text, setText] = useState(phrase)
+
+  useEffect(() => {
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let timer = 0
+    let length = 0
+    let direction = 1
+
+    const tick = () => {
+      length += direction
+      setText(phrase.slice(0, length))
+      let delay = direction === 1 ? 100 : 60
+      if (length === phrase.length) {
+        direction = -1
+        delay = 2000
+      } else if (length === 0) {
+        direction = 1
+        delay = 300
+      }
+      timer = window.setTimeout(tick, delay)
+    }
+
+    const restart = () => {
+      window.clearTimeout(timer)
+      length = 0
+      direction = 1
+      if (motionPreference.matches) {
+        setText(phrase)
+      } else {
+        setText('')
+        timer = window.setTimeout(tick, 100)
+      }
+    }
+
+    restart()
+    motionPreference.addEventListener('change', restart)
+    return () => {
+      window.clearTimeout(timer)
+      motionPreference.removeEventListener('change', restart)
+    }
+  }, [])
+
+  return <span className="hero-typing" aria-hidden="true">
+    <span className="hero-typing-placeholder">{phrase}</span>
+    <span className="hero-typing-visible">{text}</span>
+  </span>
+}
+
 function HomePage({ explore = false }: { explore?: boolean }) {
   const isAdmin = useIsAdmin()
   const [scripts, setScripts] = useState<Script[]>([])
@@ -400,7 +450,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
             <div className="hero-copy">
               <div className="holiday-greeting">Merry Christmas from our community</div>
               <div className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY SCRIPT LIBRARY</div>
-              <h1>Roblox scripts,<br /><span>made by creators.</span></h1>
+              <h1 aria-label="Roblox scripts, made by creators.">Roblox scripts,<br /><HeroTypingText /></h1>
               <p className="hero-description">{communityStats
                 ? `Explore ${communityStats.scripts.toLocaleString()} public scripts shared by the community, with ${communityStats.weeklyScripts.toLocaleString()} added this week.`
                 : 'Explore scripts shared by the community, find your next idea, and share what you build.'}</p>

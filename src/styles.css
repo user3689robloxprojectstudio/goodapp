@@ -94,7 +94,12 @@ a { color: inherit; text-decoration: none; }
 .eyebrow, .section-kicker { display: flex; align-items: center; gap: 8px; color: #a29da9; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
 .eyebrow-dot, .section-kicker span { width: 6px; height: 6px; border-radius: 50%; background: #ad91ff; box-shadow: 0 0 11px #a887ffb0; }
 .hero h1 { margin: 19px 0 10px; font: 700 clamp(38px, 4vw, 49px)/1.07 "Space Grotesk", sans-serif; letter-spacing: -2.7px; }
-.hero h1 > span { color: #a991f5; background: linear-gradient(95deg, #c0adff 0%, #9d7af1 70%, #7862cf 100%); background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-typing { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.hero-typing-placeholder { padding-right: .16em; visibility: hidden; }
+.hero-typing-visible { position: absolute; inset: 0; color: #a991f5; background: linear-gradient(95deg, #c0adff 0%, #9d7af1 70%, #7862cf 100%); background-clip: text; text-align: left; -webkit-text-fill-color: transparent; }
+.hero-typing-visible::after { content: ""; display: inline-block; width: 3px; height: .85em; margin-left: .06em; vertical-align: -.04em; background: #c0adff; animation: hero-caret-blink 1s steps(1, end) infinite; }
+@keyframes hero-caret-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hero-typing-visible::after { animation: none; } }
 .hero-description { max-width: 740px; margin: 0 auto; color: #96939d; font-size: 14px; line-height: 1.8; }
 .hero-search { position: relative; max-width: 760px; height: 51px; margin: 24px auto 0; display: flex; align-items: center; gap: 11px; padding: 0 5px 0 14px; border: 1px solid #393541; border-radius: 9px; color: #84818d; background: #131217c9; transition: border-color .2s, box-shadow .2s; }
 .hero-search.search-focused { border-color: #9272dc9e; box-shadow: 0 0 0 3px #8f6df015, 0 7px 25px #0005; }
