@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Search, UserPlus, UserRound, UserRoundCheck } from 'lucide-react'
 import { PageFrame } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
+import { AdSenseAd } from './AdSenseAd'
 
 type Creator = {
   id: string
@@ -141,6 +142,7 @@ export function CreatorsPage() {
           <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Search creators by username..." aria-label="Search creators by username" />
           <button className="page-primary-button" type="submit">Search</button>
         </form>
+        <AdSenseAd />
         {status && <div className={`page-notice ${error ? 'page-notice-error' : ''}`} role={error ? 'alert' : 'status'}>{status}</div>}
         {!isSupabaseConfigured ? <div className="page-notice page-notice-error">Connect Supabase to search creator profiles.</div>
           : busy ? <div className="page-loading">Searching creators…</div>

@@ -11,6 +11,7 @@ import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 import { showCookieSettings } from './cookie-consent'
+import { AdSenseAd } from './AdSenseAd'
 
 type Script = {
   id: string
@@ -484,6 +485,8 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           <span><b>{communityStats ? communityStats.members.toLocaleString() : '—'}</b> registered members</span>
           <span><b>{communityStats ? communityStats.weeklyScripts.toLocaleString() : '—'}</b> added this week</span>
         </div>}
+
+        <AdSenseAd />
 
         <div className="page-layout library-only">
           <section className="content" id="scripts">

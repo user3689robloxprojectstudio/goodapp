@@ -7,6 +7,7 @@ import {
 import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
+import { AdSenseAd } from './AdSenseAd'
 
 type SessionInfo = { id: string; email?: string }
 type Category = { id: string; name: string }
@@ -768,6 +769,7 @@ export function ScriptDetailPage() {
                 </div>
               </header>
 
+              {script.visibility === 'public' && <AdSenseAd />}
               <div className="script-detail-grid">
                 <main className="script-detail-main">
                   {videoEmbedUrl && <section className="script-video-card"><div className="script-section-title"><div><Play size={16} /><h2>Video</h2></div></div><div className="script-video-frame"><iframe src={videoEmbedUrl} title={`${script.title} video`} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div></section>}

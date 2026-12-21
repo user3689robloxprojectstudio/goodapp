@@ -163,6 +163,11 @@ a { color: inherit; text-decoration: none; }
 .home-stats-strip > span { display: inline-flex; align-items: center; gap: 6px; padding: 2px 13px; border-right: 1px solid #34394d; }
 .home-stats-strip > span:last-child { border-right: 0; }
 .home-stats-strip b { color: #eeeaf5; font-weight: 700; }
+.adsense-placement { width: min(728px, 89.5%); min-height: 100px; margin: 20px auto; text-align: center; }
+.adsense-placement > span { display: block; margin-bottom: 5px; color: #85818d; font-size: 9px; text-align: center; }
+.adsense-unit { display: inline-block; max-width: 100%; }
+.creators-page .adsense-placement, .script-detail-page .adsense-placement { width: 100%; }
+@media (max-width: 819px) { .adsense-placement { display: none; } }
 .home-stats-label { color: #b3a5e8; font-size: 8px; font-weight: 700; letter-spacing: .5px; }
 @keyframes levitate { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 

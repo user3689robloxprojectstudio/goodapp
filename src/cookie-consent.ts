@@ -1,7 +1,8 @@
 import * as CookieConsent from 'vanilla-cookieconsent'
 
 const adPages = new Set(['/', '/home', '/index', '/explore', '/creators', '/script'])
-const adsensePublisherId = 'ca-pub-8420145693292318'
+export const adsensePublisherId = 'ca-pub-8420145693292318'
+export const advertisingConsentEvent = 'adsense-consent-change'
 const adsenseScriptId = 'adsense-auto-ads'
 const adsenseTemplateId = 'adsense-loader-template'
 
@@ -10,7 +11,10 @@ function currentPage() {
 }
 
 function loadAds() {
-  if (!CookieConsent.acceptedCategory('ads') || !adPages.has(currentPage()) || document.getElementById(adsenseScriptId)) return
+  if (!adPages.has(currentPage())) return
+  const allowed = CookieConsent.acceptedCategory('ads')
+  window.dispatchEvent(new Event(advertisingConsentEvent))
+  if (!allowed || document.getElementById(adsenseScriptId)) return
 
   const template = document.getElementById(adsenseTemplateId) as HTMLTemplateElement | null
   const templateScript = template?.content.querySelector('script')
