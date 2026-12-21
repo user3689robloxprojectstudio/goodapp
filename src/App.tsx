@@ -61,7 +61,7 @@ const featuredHeroGames: { name: string; icon: string }[] = [
   { name: 'Build A Boat For Treasure', icon: 'https://tr.rbxcdn.com/180DAY-88172459d6aec8bf28e99556fc0562a8/150/150/Image/Png/noFilter' },
   { name: 'MeepCity', icon: 'https://tr.rbxcdn.com/180DAY-731dbe3846054b35c2407d2d128f4701/150/150/Image/Png/noFilter' },
   { name: 'Welcome to Bloxburg', icon: 'https://tr.rbxcdn.com/180DAY-f5530c603bca45490eb6de1df8defce1/150/150/Image/Png/noFilter' },
-  { name: 'Survive the Killer', icon: 'https://t5.rbxcdn.com/180DAY-26de3a6f3be928df6691f27dc32575c9/150/150/GameIcon6/Png/noFilter' },
+  { name: 'Survive the Killer', icon: 'https://tr.rbxcdn.com/180DAY-e616da05e58623d35633e839a1ccb467/768/432/Image/Webp/noFilter' },
   { name: 'Flee the Facility', icon: 'https://tr.rbxcdn.com/180DAY-eb6620f8d115e01c579e54b21d289834/150/150/Image/Png/noFilter' },
   { name: 'Pet Simulator X', icon: 'https://tr.rbxcdn.com/180DAY-0553034b9a65832dec398a5904e7e38c/150/150/Image/Png/noFilter' },
   { name: 'Epic Minigames', icon: 'https://tr.rbxcdn.com/180DAY-a7cb7bb15c8f29fcfcf39d83800a60df/150/150/Image/Png/noFilter' },
