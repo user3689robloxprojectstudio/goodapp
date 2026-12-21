@@ -1,7 +1,7 @@
 Disclaimer & Terms of Use for Github Staff!
 
 For Educational and Research Purposes Only
-The information, PoC code, tools, materials etc. provided on [Website Name] (and the associated GitHub repos) are all provided for educational, academic and authorised cybersecurity research purposes only.
+The information, PoC code, tools, materials etc. provided on [scriptsforexe.net] (and the associated GitHub repos) are all provided for educational, academic and authorised cybersecurity research purposes only.
 
 1. Authorized Use Only
 
