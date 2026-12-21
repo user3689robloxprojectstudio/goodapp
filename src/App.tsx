@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react'
 import {
-  ArrowRight, ArrowUpRight, Bookmark, Check, CircleAlert, ChevronDown, Code2,
+  ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Check, CircleAlert, ChevronDown, Code2,
   Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
-import { AdminPage, CompletedPage, DashboardPage, InfoPage, LegalPage, LoginPage, PageFrame, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
+import { AdminPage, CompletedPage, DashboardPage, InfoPage, LegalPage, LoginPage, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
 import { CreatorsPage } from './creators-page'
 import { BanPage, LockdownPage, WarnPage } from './moderation-pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 import { showCookieSettings } from './cookie-consent'
 import { AdSenseAd } from './AdSenseAd'
+import { advanceHeroTyping, heroPhrases, heroTypingPlaceholder, initialHeroTyping } from './hero-typing'
 
 type Script = {
   id: string
@@ -81,38 +82,27 @@ function niceCount(value: number) {
 }
 
 function HeroTypingText() {
-  const phrase = 'made by creators.'
-  const [text, setText] = useState(phrase)
+  const [text, setText] = useState(heroPhrases[0])
 
   useEffect(() => {
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
     let timer = 0
-    let length = 0
-    let direction = 1
+    let state = initialHeroTyping
 
     const tick = () => {
-      length += direction
-      setText(phrase.slice(0, length))
-      let delay = direction === 1 ? 100 : 60
-      if (length === phrase.length) {
-        direction = -1
-        delay = 2000
-      } else if (length === 0) {
-        direction = 1
-        delay = 300
-      }
-      timer = window.setTimeout(tick, delay)
+      state = advanceHeroTyping(state)
+      setText(heroPhrases[state.index].slice(0, state.length))
+      timer = window.setTimeout(tick, state.delay)
     }
 
     const restart = () => {
       window.clearTimeout(timer)
-      length = 0
-      direction = 1
+      state = initialHeroTyping
       if (motionPreference.matches) {
-        setText(phrase)
+        setText(heroPhrases[0])
       } else {
-        setText('')
-        timer = window.setTimeout(tick, 100)
+        setText(heroPhrases[0])
+        timer = window.setTimeout(tick, state.delay)
       }
     }
 
@@ -125,7 +115,7 @@ function HeroTypingText() {
   }, [])
 
   return <span className="hero-typing" aria-hidden="true">
-    <span className="hero-typing-placeholder">{phrase}</span>
+    <span className="hero-typing-placeholder">{heroTypingPlaceholder}</span>
     <span className="hero-typing-visible">{text}</span>
   </span>
 }
@@ -577,58 +567,27 @@ function App() {
 }
 
 function NotFoundPage() {
-  const requestedPath = window.location.pathname
-
   useEffect(() => {
     document.title = '404 — Page not found | ScriptsForExe.net'
   }, [])
 
+  const goBack = () => {
+    if (window.history.length > 1) window.history.back()
+    else window.location.assign('/home')
+  }
+
   return (
-    <PageFrame current="">
-      <section className="not-found-page" aria-labelledby="not-found-title">
-        <div className="not-found-hero">
-          <div className="not-found-copy">
-            <p className="standalone-eyebrow"><span className="not-found-pulse" /> ERROR 404 <span className="not-found-eyebrow-divider">/</span> PAGE NOT FOUND</p>
-            <h1 id="not-found-title">Oops, my <span>code broke!</span></h1>
-            <p className="not-found-description">We followed the link, checked the stack, and still couldn’t find this page. It may have moved, or there might be a tiny typo in the URL.</p>
-            <div className="not-found-actions">
-              <a className="page-primary-link" href="/home">Back to home <ArrowRight size={16} /></a>
-              <a className="page-secondary-link" href="/explore">Explore scripts <ArrowUpRight size={15} /></a>
-            </div>
-          </div>
-
-          <div className="not-found-terminal" aria-label="404 route diagnostic">
-            <div className="not-found-terminal-top">
-              <span className="not-found-terminal-dots"><i /><i /><i /></span>
-              <span><Code2 size={13} /> route-check.ts</span>
-              <span className="not-found-error-tag">NOT FOUND</span>
-            </div>
-            <div className="not-found-terminal-body">
-              <div className="not-found-error-mark"><Code2 size={25} /></div>
-              <p className="not-found-trace-label">REQUESTED PATH</p>
-              <code className="not-found-path">{requestedPath}</code>
-              <div className="not-found-code">
-                <span>01</span><code>const page = await findRoute();</code>
-                <span>02</span><code className="not-found-code-error">throw new Error('Page not found');</code>
-                <span>03</span><code className="not-found-code-muted">// don’t worry, it happens</code>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="not-found-help">
-          <div className="not-found-help-heading">
-            <span className="section-kicker"><span /> QUICK DEBUG</span>
-            <h2>Let’s get you <span>back on track.</span></h2>
-          </div>
-          <div className="not-found-tips">
-            <article><span className="not-found-tip-number">01</span><div><h3>Check the URL</h3><p>Look for a typo or an outdated bookmark.</p></div></article>
-            <article><span className="not-found-tip-number">02</span><div><h3>Browse the library</h3><p>Find something useful in the community scripts.</p></div></article>
-            <article><span className="not-found-tip-number">03</span><div><h3>Start fresh</h3><p>Head back to the homepage and try another route.</p></div></article>
-          </div>
+    <main className="not-found-page" aria-labelledby="not-found-title">
+      <section className="not-found-content">
+        <p className="not-found-label">404 — Page not found</p>
+        <h1 id="not-found-title">Oops, my <span>code broke!</span></h1>
+        <p className="not-found-description">This page could not be found.</p>
+        <div className="not-found-actions">
+          <button className="page-secondary-button" type="button" onClick={goBack}><ArrowLeft size={16} /> Go back</button>
+          <a className="page-primary-link" href="/home">Home <ArrowRight size={16} /></a>
         </div>
       </section>
-    </PageFrame>
+    </main>
   )
 }
 
