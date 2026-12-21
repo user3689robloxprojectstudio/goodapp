@@ -5,7 +5,7 @@ const test = require('node:test')
 const vm = require('node:vm')
 const ts = require('typescript')
 
-function createConsent(pathname = '/') {
+function createConsent(pathname = '/', templateScript = null) {
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'cookie-consent.ts'), 'utf8')
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -25,7 +25,7 @@ function createConsent(pathname = '/') {
     require: () => cookieConsent,
     window: { location: { pathname, reload: () => { reloads++ } } },
     document: {
-      getElementById: (id) => scripts.find((script) => script.id === id) ?? null,
+      getElementById: (id) => scripts.find((script) => script.id === id) ?? (id === 'adsense-loader-template' && templateScript ? { content: { querySelector: () => templateScript } } : null),
       createElement: () => ({}),
       head: { appendChild: (script) => { scripts.push(script) } },
     },
@@ -56,7 +56,40 @@ test('requires a choice and loads ads only after advertising consent', () => {
   consent.config.onChange({ changedCategories: ['ads'] })
   consent.config.onConsent()
   assert.equal(consent.scripts.length, 1)
-  assert.match(consent.scripts[0].src, /^https:\/\/pagead2\.googlesyndication\.com\//)
+  assert.equal(consent.scripts[0].src, 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8420145693292318')
+  assert.equal(consent.scripts[0].async, true)
+  assert.equal(consent.scripts[0].crossOrigin, 'anonymous')
+})
+
+test('activates the exact HTML snippet only after consent and never inserts it twice', () => {
+  const template = {
+    async: true,
+    src: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8420145693292318',
+    crossOrigin: 'anonymous',
+    cloneNode() { assert.fail('Cloning an inert template script would not execute it') },
+  }
+  const consent = createConsent('/home', template)
+  consent.config.onConsent()
+  assert.equal(consent.scripts.length, 0)
+  consent.setAdsAllowed(true)
+  consent.config.onConsent()
+  consent.config.onChange({ changedCategories: ['ads'] })
+  assert.equal(consent.scripts.length, 1)
+  assert.notEqual(consent.scripts[0], template)
+  assert.equal(consent.scripts[0].id, 'adsense-auto-ads')
+  assert.equal(consent.scripts[0].src, template.src)
+  assert.equal(consent.scripts[0].async, true)
+  assert.equal(consent.scripts[0].crossOrigin, 'anonymous')
+})
+
+test('the ad-enabled HTML pages contain an inert copy of the provided snippet and verification tag', () => {
+  const root = path.join(__dirname, '..')
+  for (const file of ['index.html', 'explore.html', 'creators.html', 'script.html']) {
+    const html = fs.readFileSync(path.join(root, file), 'utf8')
+    assert.match(html, /<template id="adsense-loader-template">\s*<script async src="https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-8420145693292318" crossorigin="anonymous"><\/script>\s*<\/template>/)
+    assert.match(html, /<meta name="google-adsense-account" content="ca-pub-8420145693292318" \/>/)
+  }
+  assert.equal(fs.readFileSync(path.join(root, 'public', 'ads.txt'), 'utf8').trim(), 'google.com, pub-8420145693292318, DIRECT, f08c47fec0942fa0')
 })
 
 test('only loads ads on the original content pages', () => {

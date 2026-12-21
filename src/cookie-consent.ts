@@ -3,6 +3,7 @@ import * as CookieConsent from 'vanilla-cookieconsent'
 const adPages = new Set(['/', '/home', '/index', '/explore', '/creators', '/script'])
 const adsensePublisherId = 'ca-pub-8420145693292318'
 const adsenseScriptId = 'adsense-auto-ads'
+const adsenseTemplateId = 'adsense-loader-template'
 
 function currentPage() {
   return window.location.pathname.toLowerCase().replace(/\.html$/, '').replace(/\/+$/, '') || '/'
@@ -11,11 +12,14 @@ function currentPage() {
 function loadAds() {
   if (!CookieConsent.acceptedCategory('ads') || !adPages.has(currentPage()) || document.getElementById(adsenseScriptId)) return
 
+  const template = document.getElementById(adsenseTemplateId) as HTMLTemplateElement | null
+  const templateScript = template?.content.querySelector('script')
+  // Cloning an inert template script would preserve its non-executable state.
   const script = document.createElement('script')
   script.id = adsenseScriptId
-  script.async = true
-  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsensePublisherId}`
-  script.crossOrigin = 'anonymous'
+  script.async = templateScript?.async ?? true
+  script.src = templateScript?.src ?? `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsensePublisherId}`
+  script.crossOrigin = templateScript?.crossOrigin ?? 'anonymous'
   script.onerror = () => console.error('Google AdSense could not be loaded.')
   document.head.appendChild(script)
 }
