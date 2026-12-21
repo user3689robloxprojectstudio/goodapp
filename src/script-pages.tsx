@@ -360,7 +360,7 @@ export function UploadPage() {
   return (
     <PageFrame current="upload">
       <section className="upload-page">
-        <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
+        <a className="back-link" href={editId ? '/uploads' : '/home'}><ArrowLeft size={15} /> {editId ? 'Back to your uploads' : 'Back to library'}</a>
         <header className="upload-page-heading">
           <div className="upload-page-mark"><FileCode2 size={23} /></div>
           <div>
@@ -373,7 +373,7 @@ export function UploadPage() {
           : busy ? <div className="page-loading">Preparing the upload form…</div>
             : postingRestriction ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Posting is restricted</h2><p>{postingRestriction}</p></div>
               : !session ? <div className="upload-login-card"><h2>Sign in to publish</h2><p>Your scripts will be linked to your creator profile.</p><a className="page-primary-link" href="/login">Log in or sign up <ArrowRight size={15} /></a></div>
-              : editId && !editScript ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Script unavailable</h2><p>{status}</p><a className="page-secondary-link" href="/profile">Back to profile</a></div>
+              : editId && !editScript ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Script unavailable</h2><p>{status}</p><a className="page-secondary-link" href="/uploads">Back to your uploads</a></div>
               : <form className="upload-page-form" onSubmit={submit}>
                 <div className="upload-form-section">
                   <div className="upload-form-heading"><span>01</span><div><h2>Resource details</h2><p>Tell creators what you made and where it fits.</p></div></div>

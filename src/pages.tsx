@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, Check, Code2, FileText, ImagePlus,
-  LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Pencil, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
+  ArrowLeft, ArrowRight, BadgeCheck, ChartNoAxesCombined, Check, Code2, Eye, FileText, Heart, ImagePlus,
+  LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Pencil, RefreshCw, Search, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
 } from 'lucide-react'
 import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 import { TurnstileWidget, turnstileSiteKey } from './Turnstile'
 import { showCookieSettings } from './cookie-consent'
+import { creatorScriptMetrics, filterCreatorScripts, loadCreatorScripts, rankCreatorScripts } from './dashboard-data'
+import type { CreatorScript } from './dashboard-data'
 
 type SessionInfo = { id: string; email?: string }
 const socialPlatforms = [
@@ -116,7 +118,7 @@ export function PageFrame({ children, current, headerContent }: { children: Reac
           <a href="/executors" className={current === 'executors' ? 'current' : ''}>Executors</a>
           <a href="/obfuscator" className={current === 'obfuscator' ? 'current' : ''}>Obfuscator</a>
           <a href="/upload" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
-          {authReady && signedIn && <a href="/dashboard" className={current === 'profile' || current === 'dashboard' ? 'current' : ''}>Dashboard</a>}
+          {authReady && signedIn && <a href="/dashboard" className={['profile', 'dashboard', 'settings', 'uploads', 'analytics'].includes(current) ? 'current' : ''}>Dashboard</a>}
           <a href="/rules" className={current === 'rules' ? 'current' : ''}>Rules</a>
           {isAdmin && <><a href="/admin" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
         </nav>
@@ -1030,10 +1032,22 @@ export function ProfilePage() {
   )
 }
 
-export function DashboardPage() {
+type DashboardSection = 'dashboard' | 'settings' | 'uploads' | 'analytics'
+
+export function DashboardPage({ section = 'dashboard' }: { section?: DashboardSection }) {
   const isAdmin = useIsAdmin()
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [creatorData, setCreatorData] = useState<{ scripts: CreatorScript[]; likesByScript: Record<string, number> }>({ scripts: [], likesByScript: {} })
+  const [scriptsLoading, setScriptsLoading] = useState(section !== 'settings')
+  const [scriptsStatus, setScriptsStatus] = useState('')
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [uploadQuery, setUploadQuery] = useState('')
+  const [uploadFilter, setUploadFilter] = useState('all')
+  const [deletingScript, setDeletingScript] = useState('')
+  const [scriptStatus, setScriptStatus] = useState('')
+  const [scriptError, setScriptError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [accountSaving, setAccountSaving] = useState(false)
@@ -1043,6 +1057,10 @@ export function DashboardPage() {
   const [error, setError] = useState(false)
   const [accountStatus, setAccountStatus] = useState('')
   const [accountError, setAccountError] = useState(false)
+
+  useEffect(() => {
+    if (section === 'dashboard' && window.location.hash === '#settings') window.location.replace('/settings')
+  }, [section])
 
   useEffect(() => {
     let active = true
@@ -1085,6 +1103,64 @@ export function DashboardPage() {
     void load()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    const client = supabase
+    if (!client || !session || section === 'settings') return
+    let active = true
+    let inFlight = false
+    const refresh = async () => {
+      if (inFlight) return
+      inFlight = true
+      setScriptsLoading(true)
+      try {
+        const data = await loadCreatorScripts(client, session.id)
+        if (active) {
+          setCreatorData(data)
+          setScriptsStatus('')
+          setLastUpdated(new Date())
+        }
+      } catch (loadError) {
+        if (active) setScriptsStatus(loadError instanceof Error ? loadError.message : 'Could not load your uploads.')
+      } finally {
+        inFlight = false
+        if (active) setScriptsLoading(false)
+      }
+    }
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, 60000)
+    const onFocus = () => { if (!document.hidden) void refresh() }
+    document.addEventListener('visibilitychange', onFocus)
+    window.addEventListener('focus', onFocus)
+    void refresh()
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [session?.id, section, refreshKey])
+
+  const deleteOwnScript = async (script: CreatorScript) => {
+    if (!supabase || !session || deletingScript) return
+    if (!window.confirm(`Permanently delete "${script.title}"? This cannot be undone.`)) return
+    setDeletingScript(script.id)
+    setScriptStatus('')
+    setScriptError(false)
+    const { data, error: deleteError } = await supabase.from('scripts').delete().eq('id', script.id).eq('author_id', session.id).select('id').maybeSingle()
+    setDeletingScript('')
+    if (deleteError || !data) {
+      setScriptError(true)
+      setScriptStatus(deleteError ? explainSupabaseError(deleteError) : 'This script could not be deleted. Refresh your uploads and try again.')
+      return
+    }
+    setCreatorData((current) => {
+      const likesByScript = { ...current.likesByScript }
+      delete likesByScript[script.id]
+      return { scripts: current.scripts.filter((item) => item.id !== script.id), likesByScript }
+    })
+    setRefreshKey((key) => key + 1)
+    setScriptStatus(`"${script.title}" was deleted.`)
+  }
 
   const saveSettings = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -1235,40 +1311,81 @@ export function DashboardPage() {
     window.location.assign('/home')
   }
 
+  const metrics = creatorScriptMetrics(creatorData)
+  const rankedScripts = rankCreatorScripts(creatorData)
+  const filteredScripts = filterCreatorScripts(creatorData.scripts, uploadQuery, uploadFilter)
+  const heading = section === 'settings' ? 'Settings' : section === 'uploads' ? 'Your uploads' : section === 'analytics' ? 'Analytics' : `Hello, ${profile?.username ?? 'creator'}`
+  const description = section === 'settings' ? 'Manage your profile, account security, and personal data.'
+    : section === 'uploads' ? 'Manage your published and private scripts in one place.'
+      : section === 'analytics' ? 'See how your scripts are performing across the community.'
+        : 'See what’s happening with your scripts and manage your creator account.'
+  const statCards = <>
+    <div><span><Upload size={16} /> Uploads</span><strong>{scriptsLoading && !lastUpdated ? '—' : metrics.uploads.toLocaleString()}</strong><small>{metrics.publicUploads.toLocaleString()} public · {metrics.privateUploads.toLocaleString()} private</small></div>
+    <div><span><Eye size={16} /> Total views</span><strong>{scriptsLoading && !lastUpdated ? '—' : metrics.views.toLocaleString()}</strong><small>Across all your scripts</small></div>
+    <div><span><Heart size={16} /> Likes received</span><strong>{scriptsLoading && !lastUpdated ? '—' : metrics.likes.toLocaleString()}</strong><small>Positive reactions from creators</small></div>
+  </>
+  const scriptRows = (items: CreatorScript[], manage = false) => <div className="dashboard-script-list">
+    {items.map((script) => <article className="dashboard-script-row" key={script.id}>
+      <a className="dashboard-script-open" href={`/script?id=${encodeURIComponent(script.id)}`}><span className="profile-script-icon"><Code2 size={18} /></span><span className="profile-script-info"><b>{script.title}</b><small>{script.game_name} · {new Date(script.created_at).toLocaleDateString()}</small></span></a>
+      <span className={`dashboard-script-badge ${script.moderation_status === 'banned' ? 'hidden' : script.visibility}`}>{script.moderation_status === 'banned' ? 'Hidden' : script.visibility === 'private' ? 'Private' : 'Public'}</span>
+      <span className="dashboard-script-count"><Eye size={13} /> {Number(script.views).toLocaleString()}<span> views</span></span>
+      <span className="dashboard-script-count"><Heart size={13} /> {(creatorData.likesByScript[script.id] ?? 0).toLocaleString()}<span> likes</span></span>
+      {manage && <div className="dashboard-script-actions"><a className="page-secondary-link" href={`/upload?id=${encodeURIComponent(script.id)}`}><Pencil size={14} /> Edit</a><button className="page-danger-button" type="button" disabled={Boolean(deletingScript)} onClick={() => void deleteOwnScript(script)}><Trash2 size={14} /> {deletingScript === script.id ? 'Deleting…' : 'Delete'}</button></div>}
+    </article>)}
+  </div>
+
   return (
-    <PageFrame current="dashboard">
+    <PageFrame current={section}>
       <section className="dashboard-page">
-        {loading ? <div className="page-loading">Loading your dashboard…</div>
-          : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in to continue</h2><p>Your dashboard and account settings are available after you log in.</p><a className="page-primary-link" href="/login">Log in <ArrowRight size={15} /></a></div>
+        {loading ? <div className="page-loading">Loading your workspace…</div>
+          : !session ? <div className="admin-gate"><LockKeyhole size={26} /><h2>Sign in to continue</h2><p>Your dashboard, uploads, analytics, and account settings are available after you log in.</p><a className="page-primary-link" href="/login">Log in <ArrowRight size={15} /></a></div>
             : !profile ? <div className="admin-gate"><ShieldAlert size={26} /><h2>Dashboard unavailable</h2><p>{status || 'Your account profile could not be loaded.'}</p></div>
               : <>
                 <header className="dashboard-page-heading">
                   <span className="standalone-eyebrow"><LayoutDashboard size={14} /> CREATOR DASHBOARD</span>
-                  <h1>Hello, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{profile.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</h1>
-                  <p>Your scripts and account settings, all in one place.</p>
+                  <h1>{heading} {section === 'dashboard' && profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{section === 'dashboard' && profile.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</h1>
+                  <p>{description}</p>
                 </header>
                 <div className="dashboard-layout">
                   <aside className="dashboard-sidebar" aria-label="Dashboard navigation">
                     <span className="dashboard-sidebar-label">WORKSPACE</span>
-                    <a href="#overview"><LayoutDashboard size={16} /> Overview</a>
+                    <a href="/dashboard" className={section === 'dashboard' ? 'current' : ''} aria-current={section === 'dashboard' ? 'page' : undefined}><LayoutDashboard size={16} /> Overview</a>
+                    <a href="/uploads" className={section === 'uploads' ? 'current' : ''} aria-current={section === 'uploads' ? 'page' : undefined}><Code2 size={16} /> Your uploads</a>
+                    <a href="/analytics" className={section === 'analytics' ? 'current' : ''} aria-current={section === 'analytics' ? 'page' : undefined}><ChartNoAxesCombined size={16} /> Analytics</a>
                     <a href="/upload"><Upload size={16} /> Upload</a>
                     {isAdmin && <a href="/admin"><ShieldAlert size={16} /> Admin panel</a>}
-                    <a href="#settings"><Settings size={16} /> Settings</a>
+                    <a href="/settings" className={section === 'settings' ? 'current' : ''} aria-current={section === 'settings' ? 'page' : undefined}><Settings size={16} /> Settings</a>
                   </aside>
                   <div className="dashboard-content">
-                    <section className="dashboard-welcome-card" id="overview">
+                    {section === 'dashboard' && <section className="dashboard-welcome-card" id="overview">
                       <div className="dashboard-welcome-profile">
                         <span className="dashboard-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.username.slice(0, 1).toUpperCase()}</span>
                         <div><h2>Welcome back, {profile.username} {profile.verified && <img className="verified-badge-icon" src="/assets/verified-badge.svg" alt="Verified creator" />}{profile.role === 'admin' && <img className="mod-badge-icon" src="/assets/moderator-badge.svg" alt="Moderator" />}</h2><p>{profile.bio || 'Add a short bio in Settings to introduce yourself.'}</p></div>
                       </div>
                       <a className="page-secondary-link" href="/profile">View public profile <ArrowRight size={14} /></a>
-                    </section>
-                    <section className="dashboard-quick-links" aria-label="Quick actions">
+                    </section>}
+                    {section === 'dashboard' && <section className="dashboard-quick-links" aria-label="Quick actions">
                       <a href="/upload"><Upload size={18} /><span><b>Upload a script</b><small>Share something with the community.</small></span><ArrowRight size={15} /></a>
+                      <a href="/uploads"><Code2 size={18} /><span><b>Your uploads</b><small>View, edit, or delete your scripts.</small></span><ArrowRight size={15} /></a>
+                      <a href="/analytics"><ChartNoAxesCombined size={18} /><span><b>Analytics</b><small>Track views and likes on your scripts.</small></span><ArrowRight size={15} /></a>
                       {isAdmin && <a href="/admin"><ShieldAlert size={18} /><span><b>Admin panel</b><small>Manage scripts, users, and reports.</small></span><ArrowRight size={15} /></a>}
-                      <a href="#settings"><Settings size={18} /><span><b>Account settings</b><small>Update your profile or delete your account.</small></span><ArrowRight size={15} /></a>
-                    </section>
-                    <section className="dashboard-settings" id="settings">
+                      <a href="/settings"><Settings size={18} /><span><b>Account settings</b><small>Update your profile or delete your account.</small></span><ArrowRight size={15} /></a>
+                    </section>}
+                    {section !== 'settings' && <div className="dashboard-data-toolbar"><span aria-live="polite">{scriptsLoading ? 'Refreshing activity…' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · refreshes automatically` : 'Loading activity…'}</span><button className="page-secondary-button" type="button" disabled={scriptsLoading} onClick={() => setRefreshKey((key) => key + 1)}><RefreshCw size={14} /> Refresh</button></div>}
+                    {section !== 'settings' && scriptsStatus && <Notice error>{scriptsStatus}</Notice>}
+                    {section !== 'settings' && <section className="dashboard-stats" aria-label="Your script activity">{statCards}</section>}
+                    {section === 'dashboard' && <section className="dashboard-panel"><header><div><h2>Recent uploads</h2><p>Your latest scripts and how they’re doing.</p></div><a className="page-secondary-link" href="/uploads">Manage uploads <ArrowRight size={14} /></a></header>
+                      {creatorData.scripts.length ? scriptRows(creatorData.scripts.slice(0, 5)) : <div className="dashboard-empty"><Code2 size={25} /><h3>{scriptsLoading ? 'Loading your uploads…' : 'Your first upload starts here'}</h3><p>{scriptsStatus ? 'Your uploads could not be loaded.' : 'Share a script with the community and see its activity here.'}</p>{!scriptsLoading && !scriptsStatus && <a className="page-primary-link" href="/upload"><Upload size={15} /> Upload a script</a>}</div>}
+                    </section>}
+                    {section === 'uploads' && <section className="dashboard-panel"><header><div><h2>Manage uploads</h2><p>Open a script, make changes, or permanently delete it.</p></div><a className="page-primary-link" href="/upload"><Upload size={15} /> Upload a script</a></header>
+                      <div className="dashboard-upload-controls"><label><Search size={15} /><input type="search" placeholder="Search your uploads" aria-label="Search your uploads" value={uploadQuery} onChange={(event) => setUploadQuery(event.target.value)} /></label><label>Visibility<select value={uploadFilter} onChange={(event) => setUploadFilter(event.target.value)}><option value="all">All uploads</option><option value="public">Public</option><option value="private">Private</option><option value="hidden">Hidden by moderation</option></select></label></div>
+                      {scriptStatus && <Notice error={scriptError}>{scriptStatus}</Notice>}
+                      {filteredScripts.length ? scriptRows(filteredScripts, true) : <div className="dashboard-empty"><Code2 size={25} /><h3>{scriptsLoading && !creatorData.scripts.length ? 'Loading your uploads…' : scriptsStatus && !creatorData.scripts.length ? 'Uploads unavailable' : creatorData.scripts.length ? 'No matching uploads' : 'No uploads yet'}</h3><p>{creatorData.scripts.length ? 'Try another search or visibility filter.' : scriptsStatus ? 'Refresh to try loading your uploads again.' : 'Your published and private scripts will appear here.'}</p>{!creatorData.scripts.length && !scriptsLoading && !scriptsStatus && <a className="page-primary-link" href="/upload"><Upload size={15} /> Upload a script</a>}</div>}
+                    </section>}
+                    {section === 'analytics' && <section className="dashboard-panel"><header><div><h2>Script performance</h2><p>Ranked by views, then likes. Includes public and private uploads.</p></div><a className="page-secondary-link" href="/uploads">Manage uploads <ArrowRight size={14} /></a></header>
+                      {rankedScripts.length ? <><div className="dashboard-performance-summary"><span><strong>{metrics.publicUploads.toLocaleString()}</strong> public</span><span><strong>{metrics.privateUploads.toLocaleString()}</strong> private</span><span><strong>{metrics.hiddenUploads.toLocaleString()}</strong> hidden by moderation</span></div>{scriptRows(rankedScripts)}</> : <div className="dashboard-empty"><ChartNoAxesCombined size={25} /><h3>{scriptsLoading ? 'Loading your analytics…' : 'No analytics yet'}</h3><p>{scriptsStatus ? 'Refresh to try loading your analytics again.' : 'Upload a script to start tracking views and likes.'}</p>{!scriptsLoading && !scriptsStatus && <a className="page-primary-link" href="/upload"><Upload size={15} /> Upload a script</a>}</div>}
+                    </section>}
+                    {section === 'settings' && <><section className="dashboard-settings" id="settings">
                       <header><h2>Profile settings</h2><p>Change your username, biography, images, and social links.</p></header>
                       <form className="profile-edit-card dashboard-settings-form" key={formKey} onSubmit={saveSettings}>
                         <label>Username<input name="username" required minLength={3} maxLength={24} defaultValue={profile.username} /></label>
@@ -1296,7 +1413,7 @@ export function DashboardPage() {
                     <section className="dashboard-danger-zone">
                       <div><h2>Delete account</h2><p>Permanently delete your account, profile, scripts, comments, and uploaded images. This cannot be undone.</p></div>
                       <button className="page-danger-button" type="button" onClick={() => void deleteAccount()} disabled={deleting}><Trash2 size={14} /> {deleting ? 'Deleting…' : 'Delete account'}</button>
-                    </section>
+                    </section></>}
                   </div>
                 </div>
               </>}

@@ -553,7 +553,10 @@ function App() {
   const page = window.location.pathname.replace(/\/+$/, '').split('/').pop()?.toLowerCase()
   if (page === 'explore') return <HomePage explore />
   if (page === 'creators') return <CreatorsPage />
-  if (page === 'dashboard') return <DashboardPage />
+  if (page === 'dashboard') return <DashboardPage key="dashboard" />
+  if (page === 'settings') return <DashboardPage key="settings" section="settings" />
+  if (page === 'uploads') return <DashboardPage key="uploads" section="uploads" />
+  if (page === 'analytics') return <DashboardPage key="analytics" section="analytics" />
   if (page === 'login') return <LoginPage />
   if (page === 'reset-password') return <ResetPasswordPage />
   if (page === 'completed') return <CompletedPage />

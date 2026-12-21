@@ -66,7 +66,7 @@ test('only loads ads on the original content pages', () => {
     consent.config.onConsent()
     assert.equal(consent.scripts.length, 1, pathname)
   }
-  for (const pathname of ['/upload', '/privacy', '/executors', '/admin']) {
+  for (const pathname of ['/upload', '/privacy', '/executors', '/admin', '/dashboard', '/settings', '/uploads', '/analytics']) {
     const consent = createConsent(pathname)
     consent.setAdsAllowed(true)
     consent.config.onConsent()
