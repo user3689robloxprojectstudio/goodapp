@@ -680,13 +680,13 @@ begin
   if not found then raise exception 'This key is unavailable.'; end if;
   if $3 >= jsonb_array_length(upload.key_steps) then raise exception 'Invalid key step.'; end if;
   insert into public.key_upload_progress (key_id, visitor_token) values ($1, $2)
-    on conflict (key_id, visitor_token) do nothing;
-  select * into progress from public.key_upload_progress p where p.key_id = $1 and p.visitor_token = $2 for update;
+    on conflict on constraint key_upload_progress_pkey do nothing;
+  select p.* into progress from public.key_upload_progress p where p.key_id = $1 and p.visitor_token = $2 for update;
   if progress.completed_steps <> $3 then raise exception 'Complete the previous steps first.'; end if;
   if progress.started_step is null then
     update public.key_upload_progress p set started_step = $3, started_at = now(), updated_at = now()
       where p.key_id = $1 and p.visitor_token = $2
-      returning * into progress;
+      returning p.* into progress;
   end if;
   step_seconds := (upload.key_steps->$3->>'seconds')::integer;
   return progress.started_at + (step_seconds * interval '1 second');
@@ -707,7 +707,7 @@ begin
     and (k.visibility = 'unlisted' or k.owner_id = auth.uid()) and (not public.site_is_locked() or public.is_admin());
   if not found then raise exception 'This key is unavailable.'; end if;
   if $3 >= jsonb_array_length(upload.key_steps) then raise exception 'Invalid key step.'; end if;
-  select * into progress from public.key_upload_progress p where p.key_id = $1 and p.visitor_token = $2 for update;
+  select p.* into progress from public.key_upload_progress p where p.key_id = $1 and p.visitor_token = $2 for update;
   if not found or progress.completed_steps <> $3 or progress.started_step is distinct from $3 then
     raise exception 'Open this step before continuing.';
   end if;

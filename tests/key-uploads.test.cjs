@@ -32,6 +32,8 @@ test('key steps are server-gated in order and cannot reveal the key early', () =
     assert.match(sql, /p\.visitor_token = \$2/)
     assert.match(sql, /where p\.key_id = \$1 and p\.visitor_token = \$2/)
     assert.doesNotMatch(sql, /where key_id = target_key_id and visitor_token/)
+    assert.match(sql, /on conflict on constraint key_upload_progress_pkey do nothing/)
+    assert.doesNotMatch(sql, /on conflict \(key_id, visitor_token\)/)
   }
 })
 
