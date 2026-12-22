@@ -808,6 +808,7 @@ a { color: inherit; text-decoration: none; }
 .standalone-action-placeholder { width: 90px; height: 39px; }
 .standalone-auth-status { width: min(1120px, 90%); margin: 12px auto 0; color: #f0b4b4; font-size: 12px; }
 .standalone-main { width: min(1120px, 90%); flex: 1; margin: 0 auto; padding: 64px 0 84px; }
+.standalone-page-no-chrome .standalone-main { padding-top: 35px; }
 .executor-directory .admin-page-heading { gap: 20px; }
 .executor-disclaimer { margin: 18px 0; color: #a09ca8; font-size: 12px; line-height: 1.65; }
 .executor-disclaimer a { display: inline-flex; align-items: center; gap: 2px; color: #c1a8ff; }
@@ -1229,6 +1230,21 @@ a { color: inherit; text-decoration: none; }
 .key-detail-value { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; width: 100%; padding: 12px; border: 1px solid #34313c; border-radius: 8px; background: #0c0c10; }
 .key-detail-value code { flex: 1; min-width: 0; color: #e0d3ff; font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
 .key-share p { margin: 0 0 8px; color: #a8a1b3; font-size: 13px; }
+.key-step-editor { display: grid; gap: 10px; padding: 14px; border: 1px solid #34313c; border-radius: 8px; }
+.key-step-editor > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #e0d3ff; font-size: 13px; }
+.key-add-step { justify-self: start; }
+.key-step-list { width: 100%; }
+.key-step-list > p { margin: 0 0 12px; color: #a8a1b3; font-size: 13px; }
+.key-step-list ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.key-step-list li { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid #34313c; border-radius: 8px; color: #aaa5b1; }
+.key-step-list li.key-step-active { border-color: #a68aff70; background: #a68aff0d; }
+.key-step-list li.key-step-completed { color: #9ed6ad; }
+.key-step-number { display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; }
+.key-step-list li > div { display: grid; gap: 6px; min-width: 0; }
+.key-step-list li b { overflow-wrap: anywhere; font-size: 13px; }
+.key-step-list li small { font-size: 11px; }
+.key-step-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.key-step-actions .page-primary-button, .key-step-actions .page-secondary-link { min-height: 34px; padding: 0 10px; font-size: 11px; }
 @media (max-width: 640px) {
   .key-detail-card { grid-template-columns: 1fr; padding: 16px; }
   .key-upload-choice { flex-wrap: wrap; }

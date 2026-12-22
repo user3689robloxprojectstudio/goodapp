@@ -52,6 +52,25 @@ function isRobloxCdnUrl(value: unknown) {
   }
 }
 
+function normalizeKeySteps(value: unknown) {
+  if (!Array.isArray(value) || value.length > 5) return null
+  const steps: { title: string; url: string; seconds: number }[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return null
+    const { title, url, seconds } = entry
+    if (typeof title !== 'string' || !title.trim() || title.trim().length > 100 ||
+      typeof url !== 'string' || url.trim().length > 2048 || !Number.isInteger(seconds) || seconds < 5 || seconds > 60) return null
+    try {
+      const parsed = new URL(url.trim())
+      if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return null
+    } catch {
+      return null
+    }
+    steps.push({ title: title.trim(), url: url.trim(), seconds })
+  }
+  return steps
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return jsonResponse({ error: 'Use POST to publish a script.' }, 405)
@@ -114,10 +133,14 @@ Deno.serve(async (request: Request) => {
     game_icon_url: gameIconUrl, has_key_system: hasKeySystem, key_type: keyType,
     description, source_code: sourceCode, category_id: categoryId, visibility,
     thumbnail_url: thumbnailUrl, video_url: videoUrl, is_universal: isUniversal, kind,
-    name, image_url: imageUrl, key_value: keyValue,
+    name, image_url: imageUrl, key_value: keyValue, key_steps: keySteps,
   } = payload
 
   if (kind === 'key') {
+    const normalizedSteps = normalizeKeySteps(keySteps)
+    if (!normalizedSteps || normalizedSteps.length === 0) {
+      return jsonResponse({ error: 'Add between 1 and 5 HTTPS steps, each with a title.' }, 400)
+    }
     if (!isUuid(id) || typeof name !== 'string' || name.trim().length < 3 || name.trim().length > 100 ||
       typeof keyValue !== 'string' || keyValue.trim().length < 1 || keyValue.length > 500 ||
       !['unlisted', 'private'].includes(String(visibility))) {
@@ -131,7 +154,7 @@ Deno.serve(async (request: Request) => {
     const admin = createClient(projectUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
     const { error: insertError } = await admin.from('key_uploads').insert({
       id, owner_id: userData.user.id, name: name.trim(), image_url: imageUrl,
-      key_value: keyValue.trim(), visibility,
+      key_value: keyValue.trim(), visibility, key_steps: normalizedSteps,
     })
     if (insertError) return jsonResponse({ error: `Could not publish the key: ${insertError.message}` }, 400)
     return jsonResponse({ id })

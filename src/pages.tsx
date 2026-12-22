@@ -61,7 +61,7 @@ function profileUpdateErrorMessage(error: { code?: string; message: string }) {
   return error.message
 }
 
-export function PageFrame({ children, current, headerContent }: { children: ReactNode; current: string; headerContent?: ReactNode }) {
+export function PageFrame({ children, current, headerContent, hideChrome = false }: { children: ReactNode; current: string; headerContent?: ReactNode; hideChrome?: boolean }) {
   const isAdmin = useIsAdmin()
   const [signedIn, setSignedIn] = useState(false)
   const [authReady, setAuthReady] = useState(false)
@@ -106,8 +106,8 @@ export function PageFrame({ children, current, headerContent }: { children: Reac
   }
 
   return (
-    <div className="standalone-page">
-      <header className="standalone-header">
+    <div className={hideChrome ? 'standalone-page standalone-page-no-chrome' : 'standalone-page'}>
+      {!hideChrome && <header className="standalone-header">
         <a className="brand" href="/home">
           <span className="brand-mark"><img className="brand-icon-image" src="/assets/brand-icon.svg" alt="" /></span>
           <span className="brand-name">scripts<span>for</span>exe<span className="brand-dot">.</span><small>NET</small></span>
@@ -129,14 +129,14 @@ export function PageFrame({ children, current, headerContent }: { children: Reac
             : signedIn
               ? <button className="standalone-action" type="button" onClick={signOut}><LogOut size={15} /> Log out</button>
               : <a className="standalone-action" href="/login"><LogIn size={15} /> Log in</a>}
-      </header>
+      </header>}
       {headerContent}
       {authMessage && <div className="standalone-auth-status" role="alert">{authMessage}</div>}
       <main className="standalone-main">{children}</main>
-      <footer className="standalone-footer">
+      {!hideChrome && <footer className="standalone-footer">
         <span>© 2026 ScriptsForExe.net Built with love from HyperCheat ❤️</span>
         <div><a href="/rules">Community rules</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><button type="button" onClick={showCookieSettings}>Cookie Settings</button><a href="https://scriptsforexe-net-1.betteruptime.com/" target="_blank" rel="noreferrer">Service status</a></div>
-      </footer>
+      </footer>}
     </div>
   )
 }

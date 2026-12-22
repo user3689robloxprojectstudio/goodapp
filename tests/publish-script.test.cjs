@@ -117,6 +117,7 @@ function keyPayload(overrides = {}) {
     kind: 'key', captchaToken: 'token', id: '11111111-1111-4111-8111-111111111111',
     name: 'Example key', key_value: '  key-value  ', visibility: 'unlisted',
     image_url: 'https://project.example/storage/v1/object/public/profile-media/user-id/key-image-11111111-1111-4111-8111-111111111111.png',
+    key_steps: [{ title: 'Visit site', url: 'https://example.com', seconds: 10 }],
     ...overrides,
   }
 }
@@ -131,6 +132,7 @@ test('publishes unlisted and private keys without script fields', async () => {
     assert.equal(inserted[0].visibility, visibility)
     assert.equal(inserted[0].key_value, 'key-value')
     assert.equal(inserted[0].name, 'Example key')
+    assert.equal(inserted[0].key_steps[0].title, 'Visit site')
     assert.equal('source_code' in inserted[0], false)
   }
 })
@@ -142,6 +144,9 @@ test('rejects public key visibility, missing fields, oversized keys, and invalid
     { image_url: keyPayload().image_url.replace('/user-id/', '/another-user/') },
     { image_url: keyPayload().image_url.replace('key-image-', 'script-thumbnail-') },
     { image_url: keyPayload().image_url.replace('.png', '.svg') },
+    { key_steps: [] }, { key_steps: undefined }, { key_steps: [{ title: 'Visit', url: 'http://example.com', seconds: 10 }] },
+    { key_steps: [{ title: 'Visit', url: 'https://user:pass@example.com', seconds: 10 }] },
+    { key_steps: [{ title: 'Visit', url: 'https://example.com', seconds: 0 }] },
   ]
   for (const overrides of invalid) {
     const { handler, inserted } = createHandler()

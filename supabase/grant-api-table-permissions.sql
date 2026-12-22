@@ -12,6 +12,18 @@ begin
     execute 'revoke all on function public.get_key_upload(uuid) from public';
     execute 'grant execute on function public.get_key_upload(uuid) to anon, authenticated';
   end if;
+  if to_regprocedure('public.get_key_upload(uuid,uuid)') is not null then
+    execute 'revoke all on function public.get_key_upload(uuid,uuid) from public';
+    execute 'grant execute on function public.get_key_upload(uuid,uuid) to anon, authenticated';
+  end if;
+  if to_regprocedure('public.start_key_upload_step(uuid,uuid,integer)') is not null then
+    execute 'revoke all on function public.start_key_upload_step(uuid,uuid,integer) from public';
+    execute 'grant execute on function public.start_key_upload_step(uuid,uuid,integer) to anon, authenticated';
+  end if;
+  if to_regprocedure('public.complete_key_upload_step(uuid,uuid,integer)') is not null then
+    execute 'revoke all on function public.complete_key_upload_step(uuid,uuid,integer) from public';
+    execute 'grant execute on function public.complete_key_upload_step(uuid,uuid,integer) to anon, authenticated';
+  end if;
 end;
 $$;
 
