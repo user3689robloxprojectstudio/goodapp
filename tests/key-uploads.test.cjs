@@ -30,3 +30,9 @@ test('key pages are routed, noindexed, and kept out of discovery', () => {
   assert.match(read('src/App.tsx'), /from\('scripts'\)[\s\S]*?\.eq\('visibility', 'public'\)/)
   assert.doesNotMatch(read('src/App.tsx'), /from\('key_uploads'\)/)
 })
+
+test('explains when an older publishing function does not support keys', () => {
+  const source = read('src/key-pages.tsx')
+  assert.match(source, /One or more script details are invalid\./)
+  assert.match(source, /Key publishing is unavailable on the server\. An administrator needs to redeploy the publish-script Supabase Edge Function\./)
+})

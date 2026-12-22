@@ -14,14 +14,21 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const keyPageUrl = (id: string) => `/key?id=${encodeURIComponent(id)}`
 
 async function uploadErrorMessage(error: { message: string; context?: unknown }) {
-  if (!(error.context instanceof Response)) return error.message
+  const message = error.message
+  if (!(error.context instanceof Response)) return message === 'One or more script details are invalid.'
+    ? 'Key publishing is unavailable on the server. An administrator needs to redeploy the publish-script Supabase Edge Function.'
+    : message
   try {
     const body: unknown = await error.context.clone().json()
-    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') return body.error
+    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
+      return body.error === 'One or more script details are invalid.'
+        ? 'Key publishing is unavailable on the server. An administrator needs to redeploy the publish-script Supabase Edge Function.'
+        : body.error
+    }
   } catch {
-    return `${error.message} (HTTP ${error.context.status})`
+    return `${message} (HTTP ${error.context.status})`
   }
-  return `${error.message} (HTTP ${error.context.status})`
+  return `${message} (HTTP ${error.context.status})`
 }
 
 function KeyNotice({ message, error = false }: { message: string; error?: boolean }) {

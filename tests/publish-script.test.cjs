@@ -82,7 +82,25 @@ test('rejects universal scripts with game metadata and non-universal scripts wit
   const specific = await handler(request(payload({ is_universal: false })))
   assert.equal(universal.status, 400)
   assert.equal(specific.status, 400)
+  assert.match((await universal.json()).error, /Roblox game link/)
+  assert.match((await specific.json()).error, /Roblox game link/)
   assert.equal(inserted.length, 0)
+})
+
+test('identifies the invalid script field instead of returning a generic error', async () => {
+  for (const [overrides, expected] of [
+    [{ title: 'abc' }, /script title/],
+    [{ description: 'short' }, /description/],
+    [{ source_code: '  ' }, /source code/],
+    [{ category_id: 'invalid' }, /script category/],
+    [{ visibility: 'unlisted' }, /public or private/],
+    [{ key_type: 'invalid' }, /key-system setting/],
+  ]) {
+    const { handler } = createHandler()
+    const response = await handler(request(payload(overrides)))
+    assert.equal(response.status, 400)
+    assert.match((await response.json()).error, expected)
+  }
 })
 
 test('continues to accept game-specific uploads without the new flag', async () => {

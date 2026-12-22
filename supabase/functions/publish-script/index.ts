@@ -139,21 +139,30 @@ Deno.serve(async (request: Request) => {
 
   if (kind !== undefined && kind !== 'script') return jsonResponse({ error: 'Unknown upload type.' }, 400)
 
-  if (
-    !isUuid(id) ||
-    typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 100 ||
-    typeof gameName !== 'string' || gameName.trim().length < 2 || gameName.trim().length > 100 ||
-    (isUniversal !== undefined && typeof isUniversal !== 'boolean') ||
-    (isUniversal === true
-      ? gameName !== 'Universal' || gameId !== null || gameUrl !== null || gameIconUrl !== null
-      : typeof gameId !== 'string' || !/^\d{1,20}$/.test(gameId) || !isRobloxGameUrl(gameUrl, gameId)) ||
-    typeof hasKeySystem !== 'boolean' || !['free', 'paid'].includes(String(keyType)) ||
-    typeof description !== 'string' || description.trim().length < 20 || description.trim().length > 2000 ||
-    typeof sourceCode !== 'string' || sourceCode.trim().length < 1 || sourceCode.length > 50000 ||
-    !isUuid(categoryId) || !['public', 'private'].includes(String(visibility))
-  ) {
-    return jsonResponse({ error: 'One or more script details are invalid.' }, 400)
+  if (!isUuid(id)) return jsonResponse({ error: 'The script ID is invalid. Refresh and try again.' }, 400)
+  if (typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 100) {
+    return jsonResponse({ error: 'Enter a script title between 4 and 100 characters.' }, 400)
   }
+  if (isUniversal !== undefined && typeof isUniversal !== 'boolean') return jsonResponse({ error: 'The universal script setting is invalid.' }, 400)
+  if (typeof gameName !== 'string' || gameName.trim().length < 2 || gameName.trim().length > 100) {
+    return jsonResponse({ error: 'Choose a game or mark the script as universal.' }, 400)
+  }
+  if (isUniversal === true
+    ? gameName !== 'Universal' || gameId !== null || gameUrl !== null || gameIconUrl !== null
+    : typeof gameId !== 'string' || !/^\d{1,20}$/.test(gameId) || !isRobloxGameUrl(gameUrl, gameId)) {
+    return jsonResponse({ error: 'Resolve a valid Roblox game link, or mark the script as universal.' }, 400)
+  }
+  if (typeof hasKeySystem !== 'boolean' || !['free', 'paid'].includes(String(keyType))) {
+    return jsonResponse({ error: 'Choose a valid key-system setting and key type.' }, 400)
+  }
+  if (typeof description !== 'string' || description.trim().length < 20 || description.trim().length > 2000) {
+    return jsonResponse({ error: 'Enter a description between 20 and 2000 characters.' }, 400)
+  }
+  if (typeof sourceCode !== 'string' || sourceCode.trim().length < 1 || sourceCode.length > 50000) {
+    return jsonResponse({ error: 'Enter script source code of up to 50000 characters.' }, 400)
+  }
+  if (!isUuid(categoryId)) return jsonResponse({ error: 'Select a valid script category.' }, 400)
+  if (!['public', 'private'].includes(String(visibility))) return jsonResponse({ error: 'Choose public or private script visibility.' }, 400)
   if (hasKeySystem === false && keyType !== 'free') {
     return jsonResponse({ error: 'A script without a key system must use the free key type.' }, 400)
   }
