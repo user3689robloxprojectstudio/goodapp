@@ -24,11 +24,14 @@ test('key lookup only exposes unlisted keys or the owner’s private keys', () =
 test('key steps are server-gated in order and cannot reveal the key early', () => {
   for (const sql of [read('supabase/schema.sql'), read('supabase/upgrade-key-steps.sql')]) {
     assert.match(sql, /coalesce\(p\.completed_steps, 0\) >= jsonb_array_length\(k\.key_steps\) then k\.key_value else null/)
-    assert.match(sql, /progress\.completed_steps <> step_index then raise exception 'Complete the previous steps first\.'/)
-    assert.match(sql, /progress\.started_step is distinct from step_index/)
+    assert.match(sql, /progress\.completed_steps <> \$3 then raise exception 'Complete the previous steps first\.'/)
+    assert.match(sql, /progress\.started_step is distinct from \$3/)
     assert.match(sql, /now\(\) < progress\.started_at \+ \(step_seconds \* interval '1 second'\)/)
     assert.match(sql, /revoke all on public\.key_upload_progress from public, anon, authenticated/)
     assert.match(sql, /old\.key_steps is distinct from new\.key_steps or old\.key_value is distinct from new\.key_value/)
+    assert.match(sql, /p\.visitor_token = \$2/)
+    assert.match(sql, /where p\.key_id = \$1 and p\.visitor_token = \$2/)
+    assert.doesNotMatch(sql, /where key_id = target_key_id and visitor_token/)
   }
 })
 

@@ -656,8 +656,8 @@ as $$
     k.visibility, k.created_at, k.owner_id = auth.uid(), k.key_steps, coalesce(p.completed_steps, 0), p.started_step,
     case when p.started_step is not null then p.started_at + ((k.key_steps->p.started_step->>'seconds')::integer * interval '1 second') end
   from public.key_uploads k
-  left join public.key_upload_progress p on p.key_id = k.id and p.visitor_token = get_key_upload.visitor_token
-  where k.id = target_key_id
+  left join public.key_upload_progress p on p.key_id = k.id and p.visitor_token = $2
+  where k.id = $1
     and (k.visibility = 'unlisted' or k.owner_id = auth.uid())
     and (not public.site_is_locked() or public.is_admin());
 $$;
@@ -674,21 +674,21 @@ declare
   progress public.key_upload_progress%rowtype;
   step_seconds integer;
 begin
-  if visitor_token is null or step_index is null or step_index < 0 then raise exception 'Invalid key step.'; end if;
-  select * into upload from public.key_uploads k where k.id = target_key_id
+  if $2 is null or $3 is null or $3 < 0 then raise exception 'Invalid key step.'; end if;
+  select * into upload from public.key_uploads k where k.id = $1
     and (k.visibility = 'unlisted' or k.owner_id = auth.uid()) and (not public.site_is_locked() or public.is_admin());
   if not found then raise exception 'This key is unavailable.'; end if;
-  if step_index >= jsonb_array_length(upload.key_steps) then raise exception 'Invalid key step.'; end if;
-  insert into public.key_upload_progress (key_id, visitor_token) values (target_key_id, visitor_token)
+  if $3 >= jsonb_array_length(upload.key_steps) then raise exception 'Invalid key step.'; end if;
+  insert into public.key_upload_progress (key_id, visitor_token) values ($1, $2)
     on conflict (key_id, visitor_token) do nothing;
-  select * into progress from public.key_upload_progress where key_id = target_key_id and visitor_token = start_key_upload_step.visitor_token for update;
-  if progress.completed_steps <> step_index then raise exception 'Complete the previous steps first.'; end if;
+  select * into progress from public.key_upload_progress p where p.key_id = $1 and p.visitor_token = $2 for update;
+  if progress.completed_steps <> $3 then raise exception 'Complete the previous steps first.'; end if;
   if progress.started_step is null then
-    update public.key_upload_progress set started_step = step_index, started_at = now(), updated_at = now()
-      where key_id = target_key_id and visitor_token = start_key_upload_step.visitor_token
+    update public.key_upload_progress p set started_step = $3, started_at = now(), updated_at = now()
+      where p.key_id = $1 and p.visitor_token = $2
       returning * into progress;
   end if;
-  step_seconds := (upload.key_steps->step_index->>'seconds')::integer;
+  step_seconds := (upload.key_steps->$3->>'seconds')::integer;
   return progress.started_at + (step_seconds * interval '1 second');
 end;
 $$;
@@ -702,20 +702,20 @@ declare
   progress public.key_upload_progress%rowtype;
   step_seconds integer;
 begin
-  if visitor_token is null or step_index is null or step_index < 0 then raise exception 'Invalid key step.'; end if;
-  select * into upload from public.key_uploads k where k.id = target_key_id
+  if $2 is null or $3 is null or $3 < 0 then raise exception 'Invalid key step.'; end if;
+  select * into upload from public.key_uploads k where k.id = $1
     and (k.visibility = 'unlisted' or k.owner_id = auth.uid()) and (not public.site_is_locked() or public.is_admin());
   if not found then raise exception 'This key is unavailable.'; end if;
-  if step_index >= jsonb_array_length(upload.key_steps) then raise exception 'Invalid key step.'; end if;
-  select * into progress from public.key_upload_progress where key_id = target_key_id and visitor_token = complete_key_upload_step.visitor_token for update;
-  if not found or progress.completed_steps <> step_index or progress.started_step is distinct from step_index then
+  if $3 >= jsonb_array_length(upload.key_steps) then raise exception 'Invalid key step.'; end if;
+  select * into progress from public.key_upload_progress p where p.key_id = $1 and p.visitor_token = $2 for update;
+  if not found or progress.completed_steps <> $3 or progress.started_step is distinct from $3 then
     raise exception 'Open this step before continuing.';
   end if;
-  step_seconds := (upload.key_steps->step_index->>'seconds')::integer;
+  step_seconds := (upload.key_steps->$3->>'seconds')::integer;
   if now() < progress.started_at + (step_seconds * interval '1 second') then raise exception 'Wait for the countdown before continuing.'; end if;
-  update public.key_upload_progress set completed_steps = step_index + 1, started_step = null, started_at = null, updated_at = now()
-    where key_id = target_key_id and visitor_token = complete_key_upload_step.visitor_token;
-  return step_index + 1;
+  update public.key_upload_progress p set completed_steps = $3 + 1, started_step = null, started_at = null, updated_at = now()
+    where p.key_id = $1 and p.visitor_token = $2;
+  return $3 + 1;
 end;
 $$;
 
