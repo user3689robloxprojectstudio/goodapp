@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, Bookmark, Check, Code2, Copy, Eye, Flag,
-  FileCode2, Gamepad2, MessageCircle, Pencil, Play, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, Upload, X,
+  FileCode2, Gamepad2, KeyRound, MessageCircle, Pencil, Play, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, Upload, X,
 } from 'lucide-react'
 import { PageFrame, uploadProfileImage, useIsAdmin } from './pages'
 import { explainSupabaseError, isSupabaseConfigured, supabase } from './supabase'
@@ -370,6 +370,7 @@ export function UploadPage() {
             <p>{editId ? 'Update your published resource.' : 'Publish original Luau scripts and help other creators learn and build.'}</p>
           </div>
         </header>
+        {!editId && <div className="key-upload-choice"><KeyRound size={18} /><div><b>Just sharing a key?</b><p>Create an unlisted or private key page with a name and image.</p></div><a className="page-secondary-link" href="/upload-key">Upload a key <ArrowRight size={14} /></a></div>}
         {!isSupabaseConfigured ? <div className="page-notice page-notice-error">Connect Supabase to publish a resource.</div>
           : busy ? <div className="page-loading">Preparing the upload form…</div>
             : postingRestriction ? <div className="upload-login-card"><ShieldAlert size={25} /><h2>Posting is restricted</h2><p>{postingRestriction}</p></div>

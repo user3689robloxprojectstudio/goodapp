@@ -9,6 +9,15 @@
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/(key|upload-key)(\\.html)?",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -28,6 +37,8 @@
     { "source": "/login", "destination": "/login.html" },
     { "source": "/profile", "destination": "/profile.html" },
     { "source": "/upload", "destination": "/upload.html" },
+    { "source": "/upload-key", "destination": "/upload-key.html" },
+    { "source": "/key", "destination": "/key.html" },
     { "source": "/script", "destination": "/script.html" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/ban", "destination": "/ban.html" },

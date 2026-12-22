@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, ChartNoAxesCombined, Check, Code2, Eye, FileText, Heart, ImagePlus,
-  LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Pencil, RefreshCw, Search, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
+  KeyRound, LayoutDashboard, LockKeyhole, LogIn, LogOut, Mail, Pencil, RefreshCw, Search, Settings, ShieldAlert, Trash2, Upload, UserPlus, UserRound, UserRoundCheck, X,
 } from 'lucide-react'
 import LegalContent from './LegalContent'
 import type { LegalDocument } from './LegalContent'
@@ -118,6 +118,7 @@ export function PageFrame({ children, current, headerContent }: { children: Reac
           <a href="/executors" className={current === 'executors' ? 'current' : ''}>Executors</a>
           <a href="/obfuscator" className={current === 'obfuscator' ? 'current' : ''}>Obfuscator</a>
           <a href="/upload" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
+          <a href="/upload-key" className={current === 'upload-key' ? 'current' : ''}>Key upload</a>
           {authReady && signedIn && <a href="/dashboard" className={['profile', 'dashboard', 'settings', 'uploads', 'analytics'].includes(current) ? 'current' : ''}>Dashboard</a>}
           <a href="/rules" className={current === 'rules' ? 'current' : ''}>Rules</a>
           {isAdmin && <><a href="/admin" className={current === 'admin' ? 'current' : ''}>Admin</a><a href="/lockdown" className={current === 'lockdown' ? 'current' : ''}>Lockdown</a></>}
@@ -188,7 +189,7 @@ function Notice({ children, error = false }: { children: ReactNode; error?: bool
   return <div className={error ? 'page-notice page-notice-error' : 'page-notice'}>{error ? <ShieldAlert size={17} /> : <Check size={17} />}{children}</div>
 }
 
-export async function uploadProfileImage(file: File, userId: string, kind: 'avatar' | 'banner' | 'script-thumbnail'): Promise<{ url: string | null; path: string | null; error: string | null }> {
+export async function uploadProfileImage(file: File, userId: string, kind: 'avatar' | 'banner' | 'script-thumbnail' | 'key-image'): Promise<{ url: string | null; path: string | null; error: string | null }> {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
   if (!allowedTypes.includes(file.type)) return { url: null, path: null, error: 'Choose a JPG, PNG, WebP, or GIF image.' }
   if (file.size > 5 * 1024 * 1024) return { url: null, path: null, error: 'Images must be 5 MB or smaller.' }
@@ -1353,6 +1354,7 @@ export function DashboardPage({ section = 'dashboard' }: { section?: DashboardSe
                     <a href="/uploads" className={section === 'uploads' ? 'current' : ''} aria-current={section === 'uploads' ? 'page' : undefined}><Code2 size={16} /> Your uploads</a>
                     <a href="/analytics" className={section === 'analytics' ? 'current' : ''} aria-current={section === 'analytics' ? 'page' : undefined}><ChartNoAxesCombined size={16} /> Analytics</a>
                     <a href="/upload"><Upload size={16} /> Upload</a>
+                    <a href="/upload-key"><KeyRound size={16} /> Key uploads</a>
                     {isAdmin && <a href="/admin"><ShieldAlert size={16} /> Admin panel</a>}
                     <a href="/settings" className={section === 'settings' ? 'current' : ''} aria-current={section === 'settings' ? 'page' : undefined}><Settings size={16} /> Settings</a>
                   </aside>

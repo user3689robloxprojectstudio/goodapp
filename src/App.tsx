@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Check, CircleAlert, ChevronDown, Code2,
-  Gamepad2, Heart, LogIn, Menu, Plus, Search, ShieldCheck,
+  Gamepad2, Heart, KeyRound, LogIn, Menu, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
 import { AdminPage, CompletedPage, DashboardPage, InfoPage, LegalPage, LoginPage, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
@@ -457,6 +457,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
                 <h2>Ready to share something?</h2>
                 <p>Publish your script and add to the library.</p>
                 <a className="home-upload-button" href={session ? '/upload' : '/login?mode=signup'}><Upload size={15} /> Upload a script <ArrowRight size={14} /></a>
+                <a className="home-key-upload-link" href="/upload-key"><KeyRound size={14} /> Upload a key instead <ArrowRight size={13} /></a>
               </div>
             </div>
           </div>

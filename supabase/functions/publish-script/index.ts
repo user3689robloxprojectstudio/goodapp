@@ -113,8 +113,31 @@ Deno.serve(async (request: Request) => {
     id, title, game_name: gameName, game_id: gameId, game_url: gameUrl,
     game_icon_url: gameIconUrl, has_key_system: hasKeySystem, key_type: keyType,
     description, source_code: sourceCode, category_id: categoryId, visibility,
-    thumbnail_url: thumbnailUrl, video_url: videoUrl, is_universal: isUniversal,
+    thumbnail_url: thumbnailUrl, video_url: videoUrl, is_universal: isUniversal, kind,
+    name, image_url: imageUrl, key_value: keyValue,
   } = payload
+
+  if (kind === 'key') {
+    if (!isUuid(id) || typeof name !== 'string' || name.trim().length < 3 || name.trim().length > 100 ||
+      typeof keyValue !== 'string' || keyValue.trim().length < 1 || keyValue.length > 500 ||
+      !['unlisted', 'private'].includes(String(visibility))) {
+      return jsonResponse({ error: 'Enter a name, key, and valid visibility.' }, 400)
+    }
+    const expectedPrefix = `${projectUrl}/storage/v1/object/public/profile-media/${userData.user.id}/key-image-`
+    if (typeof imageUrl !== 'string' || imageUrl.length > 2048 || !imageUrl.startsWith(expectedPrefix) ||
+      !/^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i.test(imageUrl.slice(expectedPrefix.length))) {
+      return jsonResponse({ error: 'The key image URL is invalid.' }, 400)
+    }
+    const admin = createClient(projectUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    const { error: insertError } = await admin.from('key_uploads').insert({
+      id, owner_id: userData.user.id, name: name.trim(), image_url: imageUrl,
+      key_value: keyValue.trim(), visibility,
+    })
+    if (insertError) return jsonResponse({ error: `Could not publish the key: ${insertError.message}` }, 400)
+    return jsonResponse({ id })
+  }
+
+  if (kind !== undefined && kind !== 'script') return jsonResponse({ error: 'Unknown upload type.' }, 400)
 
   if (
     !isUuid(id) ||

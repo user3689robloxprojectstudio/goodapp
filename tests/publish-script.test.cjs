@@ -93,3 +93,42 @@ test('continues to accept game-specific uploads without the new flag', async () 
   assert.equal(inserted[0].is_universal, false)
   assert.equal(inserted[0].game_id, '123')
 })
+
+function keyPayload(overrides = {}) {
+  return {
+    kind: 'key', captchaToken: 'token', id: '11111111-1111-4111-8111-111111111111',
+    name: 'Example key', key_value: '  key-value  ', visibility: 'unlisted',
+    image_url: 'https://project.example/storage/v1/object/public/profile-media/user-id/key-image-11111111-1111-4111-8111-111111111111.png',
+    ...overrides,
+  }
+}
+
+test('publishes unlisted and private keys without script fields', async () => {
+  for (const visibility of ['unlisted', 'private']) {
+    const { handler, inserted } = createHandler()
+    const response = await handler(request(keyPayload({ visibility })))
+    assert.equal(response.status, 200)
+    assert.equal(inserted.length, 1)
+    assert.equal(inserted[0].owner_id, 'user-id')
+    assert.equal(inserted[0].visibility, visibility)
+    assert.equal(inserted[0].key_value, 'key-value')
+    assert.equal(inserted[0].name, 'Example key')
+    assert.equal('source_code' in inserted[0], false)
+  }
+})
+
+test('rejects public key visibility, missing fields, oversized keys, and invalid images', async () => {
+  const invalid = [
+    { visibility: 'public' }, { visibility: '' }, { name: 'ab' }, { key_value: '   ' },
+    { key_value: 'a'.repeat(501) }, { image_url: null },
+    { image_url: keyPayload().image_url.replace('/user-id/', '/another-user/') },
+    { image_url: keyPayload().image_url.replace('key-image-', 'script-thumbnail-') },
+    { image_url: keyPayload().image_url.replace('.png', '.svg') },
+  ]
+  for (const overrides of invalid) {
+    const { handler, inserted } = createHandler()
+    const response = await handler(request(keyPayload(overrides)))
+    assert.equal(response.status, 400)
+    assert.equal(inserted.length, 0)
+  }
+})

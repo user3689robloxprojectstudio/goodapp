@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import SiteModerationGuard from './SiteModerationGuard'
 import { ScriptDetailPage, UploadPage } from './script-pages'
+import { KeyDetailPage, KeyUploadPage } from './key-pages'
 import { ExecutorDetailPage, ExecutorsPage } from './executors-page'
 import { ObfuscatorPage } from './obfuscator-page'
 import { startCookieConsent } from './cookie-consent'
@@ -29,7 +30,9 @@ if (cleanPath !== pathname) {
 }
 
 const page = cleanPath.split('/').pop()?.toLowerCase()
-const application = page === 'upload' ? <UploadPage />
+const application = page === 'upload-key' || (page === 'upload' && new URLSearchParams(window.location.search).get('type') === 'key') ? <KeyUploadPage />
+  : page === 'key' ? <KeyDetailPage />
+  : page === 'upload' ? <UploadPage />
   : page === 'script' ? <ScriptDetailPage />
     : page === 'executors' ? <ExecutorsPage />
     : page === 'executor' ? <ExecutorDetailPage />

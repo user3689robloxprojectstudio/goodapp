@@ -33,6 +33,8 @@ export default defineConfig({
         terms: resolve(root, 'terms.html'),
         privacy: resolve(root, 'privacy.html'),
         upload: resolve(root, 'upload.html'),
+        uploadKey: resolve(root, 'upload-key.html'),
+        key: resolve(root, 'key.html'),
         script: resolve(root, 'script.html'),
       },
     },
