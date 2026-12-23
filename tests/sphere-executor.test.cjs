@@ -119,6 +119,7 @@ test('Sphere renders the configured official URL as the latest download', () => 
   const download = elements(page, 'a').find((link) => text(link).includes('Download latest release'))
   assert.equal(download.props.href, downloadUrl)
   assert.equal(download.props.download, 'Sphere.exe')
+  assert.ok(download.props.className.split(' ').includes('sphere-download-link'))
   assert.equal(download.props['aria-describedby'], 'sphere-download-status sphere-download-warning')
   assert.equal(elements(page, 'button').some((button) => text(button).includes('Download latest release')), false)
   assert.match(text(page), /Latest release available for Windows/)
@@ -135,6 +136,9 @@ test('Sphere renders the configured official URL as the latest download', () => 
   assert.equal(prevented, false)
   download.props.onClick({ ...event, ctrlKey: true })
   assert.equal(confirmations.length, 2)
+  const styles = fs.readFileSync(path.join(root, 'src', 'styles.css'), 'utf8')
+  assert.match(styles, /\.sphere-download-link \{[^}]*filter: blur\(3px\)/)
+  assert.match(styles, /\.sphere-download-link:hover, \.sphere-download-link:focus \{ filter: none; \}/)
 })
 
 test('the Updates tab opens directly, switches panels, and supports keyboard navigation', () => {
