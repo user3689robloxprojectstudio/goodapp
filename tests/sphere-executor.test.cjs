@@ -36,7 +36,7 @@ const pageMocks = {
   './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '', notes: [] } },
 }
 
-test('Sphere renders an accessible release page using its own icon and Python/API details', () => {
+test('Sphere renders an accessible release page using its own icon, screenshots, and Python/API details', () => {
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', pageMocks)
   const page = SphereExecutorPage()
   assert.equal(page.type, 'page-frame')
@@ -50,12 +50,15 @@ test('Sphere renders an accessible release page using its own icon and Python/AP
   assert.match(text(page), /Download not available yet/)
   assert.match(text(page), /not a live session/)
   const images = elements(page, 'img')
-  assert.ok(images.length >= 2)
-  assert.ok(images.every((image) => image.props.src === '/assets/sphere%20executor%20icon.png'))
+  assert.deepEqual(images.map((image) => image.props.src), ['/assets/sphere%20executor%20icon.png', '/exeimages/1image.png', '/exeimages/2img.png'])
+  assert.ok(images.slice(1).every((image) => image.props.alt && image.props.loading === 'lazy' && image.props.width > 0 && image.props.height > 0))
+  assert.ok(images.slice(1).every((image) => fs.existsSync(path.join(root, 'public', image.props.src))))
+  assert.deepEqual(elements(page, 'figcaption').map(text), ['01 / Home', '02 / Script editor'])
   assert.equal(fs.existsSync(path.join(root, 'public', 'assets', 'sphere executor icon.png')), true)
   const downloadButton = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
   assert.equal(downloadButton.props.disabled, true)
   assert.equal(downloadButton.props['aria-describedby'], 'sphere-download-status')
+  assert.match(text(elements(page, 'p').find((item) => item.props.id === 'sphere-download-warning')), /Use at your own risk/)
   assert.ok(elements(page, 'a').some((link) => link.props.href === '/executors'))
   assert.ok(elements(page, 'a').some((link) => link.props.href === '#sphere-preview'))
   assert.ok(elements(page, 'section').some((section) => section.props.id === 'sphere-preview'))
@@ -104,17 +107,34 @@ test('Sphere is linked from navigation and has reduced-motion and responsive sty
 })
 
 test('Sphere renders the configured official URL as the latest download', () => {
-  const downloadUrl = 'https://www.scriptsforexe.net/releases/Sphere-v.1.000.1.exe'
+  const downloadUrl = 'https://scriptsforexe.net/executor/Sphere.exe'
+  const confirmations = []
+  let proceed = false
+  const browser = { location: { hash: '' }, confirm: (message) => { confirmations.push(message); return proceed } }
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
     ...pageMocks,
     './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl, notes: ['Improved update checking.'] } },
-  })
+  }, { window: browser })
   const page = SphereExecutorPage()
   const download = elements(page, 'a').find((link) => text(link).includes('Download latest release'))
   assert.equal(download.props.href, downloadUrl)
+  assert.equal(download.props.download, 'Sphere.exe')
+  assert.equal(download.props['aria-describedby'], 'sphere-download-status sphere-download-warning')
   assert.equal(elements(page, 'button').some((button) => text(button).includes('Download latest release')), false)
   assert.match(text(page), /Latest release available for Windows/)
   assert.match(text(page), /Improved update checking/)
+  let prevented = false
+  const event = { button: 0, preventDefault: () => { prevented = true } }
+  download.props.onClick(event)
+  assert.equal(prevented, true)
+  assert.match(confirmations[0], /Use at your own risk/)
+  assert.match(confirmations[0], /not independently verified/)
+  proceed = true
+  prevented = false
+  download.props.onClick(event)
+  assert.equal(prevented, false)
+  download.props.onClick({ ...event, ctrlKey: true })
+  assert.equal(confirmations.length, 2)
 })
 
 test('the Updates tab opens directly, switches panels, and supports keyboard navigation', () => {
@@ -180,6 +200,7 @@ test('the FAQ explains VirusTotal flags without claiming Sphere is safe', () => 
   assert.match(text(faq), /does not prove that it is safe/)
   assert.match(text(faq), /not independently verified that Sphere is safe or virus-free/)
   assert.match(text(faq), /don’t disable your antivirus/)
+  assert.match(text(faq), /Use at your own risk/)
 })
 
 test('the version endpoint returns only the published version with public caching and CORS', () => {
@@ -188,12 +209,11 @@ test('the version endpoint returns only the published version with public cachin
   assert.equal(raw.trim(), '{"version":"v.1.000.1"}')
   const release = load('sphere-release.ts').sphereRelease
   assert.equal(release.version, JSON.parse(raw).version)
-  if (release.downloadUrl) {
-    const url = new URL(release.downloadUrl)
-    assert.equal(url.protocol, 'https:')
-    assert.equal(url.username, '')
-    assert.equal(url.password, '')
-  }
+  assert.equal(release.downloadUrl, 'https://scriptsforexe.net/executor/Sphere.exe')
+  const url = new URL(release.downloadUrl)
+  assert.equal(url.protocol, 'https:')
+  assert.equal(url.username, '')
+  assert.equal(url.password, '')
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'))
   const headers = Object.fromEntries(vercel.headers.find((entry) => entry.source === '/executor/version.json').headers.map(({ key, value }) => [key, value]))
   assert.equal(headers['Content-Type'], 'application/json')
@@ -201,9 +221,9 @@ test('the version endpoint returns only the published version with public cachin
   assert.equal(headers['Access-Control-Allow-Origin'], '*')
 })
 
-test('Vite serves the version endpoint as public, cacheable JSON over HTTP', async () => {
+test('Vite serves the version endpoint as public, cacheable JSON and the screenshots as PNGs', async () => {
   const { createServer } = await import('vite')
-  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0, strictPort: true } })
+  const server = await createServer({ root, optimizeDeps: { noDiscovery: true, include: [] }, server: { host: '127.0.0.1', port: 0, strictPort: true } })
   try {
     await server.listen()
     const address = server.httpServer.address()
@@ -213,6 +233,15 @@ test('Vite serves the version endpoint as public, cacheable JSON over HTTP', asy
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60')
     assert.equal(response.headers.get('access-control-allow-origin'), '*')
     assert.deepEqual(await response.json(), { version: 'v.1.000.1' })
+    for (const [name, width, height] of [['1image.png', 1071, 754], ['2img.png', 1069, 753]]) {
+      const image = await fetch(`http://127.0.0.1:${address.port}/exeimages/${name}`)
+      assert.equal(image.status, 200)
+      assert.match(image.headers.get('content-type'), /^image\/png(?:;|$)/)
+      const data = Buffer.from(await image.arrayBuffer())
+      assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+      assert.equal(data.readUInt32BE(16), width)
+      assert.equal(data.readUInt32BE(20), height)
+    }
   } finally {
     await server.close()
   }

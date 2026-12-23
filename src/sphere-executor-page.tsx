@@ -1,15 +1,21 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Command, Cpu, Download, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Download, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { CSSProperties, KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
 import { PageFrame } from './pages'
 import { sphereRelease } from './sphere-release'
 
 type SphereTab = 'overview' | 'updates' | 'faq'
 const sphereTabs: SphereTab[] = ['overview', 'updates', 'faq']
+const downloadWarning = 'Use at your own risk. We have not independently verified that Sphere is safe or virus-free.'
 
 function currentTab(): SphereTab {
   if (typeof window === 'undefined') return 'overview'
   return window.location.hash === '#updates' ? 'updates' : window.location.hash === '#faq' ? 'faq' : 'overview'
+}
+
+function confirmDownload(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return
+  if (!window.confirm(`${downloadWarning}\n\nDo you want to continue to the download?`)) event.preventDefault()
 }
 
 const stars = [
@@ -53,12 +59,13 @@ export function SphereExecutorPage() {
             <p className="sphere-coming">Current version <span>{sphereRelease.version}</span></p>
             <p className="sphere-description">Our own executor, with a Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
             <div className="sphere-actions" id="sphere-download">
-              {sphereRelease.downloadUrl ? <a className="sphere-primary" href={sphereRelease.downloadUrl}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
+              {sphereRelease.downloadUrl ? <a className="sphere-primary" href={sphereRelease.downloadUrl} download="Sphere.exe" aria-describedby="sphere-download-status sphere-download-warning" onClick={confirmDownload}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
               <a className="sphere-secondary" href="#sphere-preview" onClick={() => setTab('overview')}><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
               <a className="sphere-secondary" href="/executors">Browse executors <ArrowUpRight size={17} /></a>
               <a className="sphere-secondary" href="#faq" onClick={() => setTab('faq')}>Is Sphere safe? Read the FAQ <ArrowRight size={17} /></a>
             </div>
             <p className="sphere-availability" id="sphere-download-status"><span /> {sphereRelease.downloadUrl ? 'Latest release available for Windows.' : 'Download not available yet.'}</p>
+            <p className="sphere-download-warning" id="sphere-download-warning">{downloadWarning}</p>
           </div>
 
           <div className="sphere-visual" aria-hidden="true">
@@ -94,19 +101,12 @@ export function SphereExecutorPage() {
           <div className="sphere-preview-copy">
             <p className="sphere-section-kicker"><span /> BEHIND THE SCENES <i /> 01</p>
             <h2 id="sphere-preview-title">A little <span>space</span> for big ideas.</h2>
-            <p>Here’s a glimpse at the direction we’re taking: a focused workspace, a little bit of atmosphere, and room to make it yours.</p>
-            <p className="sphere-preview-note"><Sparkles size={16} /> Illustrative interface preview; not a live session.</p>
+            <p>Take a look at Sphere’s home screen and script editor: a focused workspace, a little bit of atmosphere, and room to make it yours.</p>
+            <p className="sphere-preview-note"><Sparkles size={16} /> Screenshots of Sphere; not a live session.</p>
           </div>
-          <div className="sphere-window">
-            <div className="sphere-window-bar"><div><i /><i /><i /></div><span><img src="/assets/sphere%20executor%20icon.png" alt="" width="18" height="18" /> sphere / workspace</span><Command size={15} /></div>
-            <div className="sphere-window-content">
-              <div className="sphere-window-sidebar" aria-hidden="true"><Code2 size={18} /><Terminal size={18} /><Cpu size={18} /></div>
-              <div className="sphere-code">
-                <div className="sphere-code-tabs"><span><Code2 size={13} /> main.py <i /></span><small>PYTHON</small></div>
-                <div className="sphere-code-lines"><div><i>01</i><span><b>from</b> sphere <b>import</b> <em>Executor</em></span></div><div><i>02</i><span /></div><div><i>03</i><span className="sphere-code-comment"># Something good is on the way.</span></div><div><i>04</i><span>executor = <em>Executor</em>()</span></div><div><i>05</i><span>executor.<strong>ready</strong>()<i className="sphere-caret" /></span></div></div>
-                <div className="sphere-console"><span><i /> SPHERE / IN DEVELOPMENT</span><small>Stay curious. <Sparkles size={12} /></small></div>
-              </div>
-            </div>
+          <div className="sphere-screenshots">
+            <figure><img src="/exeimages/1image.png" alt="Sphere home screen showing the welcome page and navigation for scripts, clients, and logs" width="1071" height="754" loading="lazy" /><figcaption>01 / Home</figcaption></figure>
+            <figure><img src="/exeimages/2img.png" alt="Sphere script editor showing a Lua script and controls to open, save, clear, and execute it" width="1069" height="753" loading="lazy" /><figcaption>02 / Script editor</figcaption></figure>
           </div>
         </section>
         </div>
@@ -128,6 +128,7 @@ export function SphereExecutorPage() {
             <h3>Is Sphere safe? Why does VirusTotal flag it?</h3>
             <p>VirusTotal reports detections from multiple security vendors. Some may flag executors because of how they operate; this can be the natural behavior of an executor, not necessarily malware. A flag alone does not prove that a file is harmful, but it also does not prove that it is safe.</p>
             <p>We have not independently verified that Sphere is safe or virus-free. If you choose to use it, download only from the official link on this page when available, and don’t disable your antivirus or security protections just to run it.</p>
+            <p><strong>Use at your own risk.</strong></p>
           </article>
         </section>
 
