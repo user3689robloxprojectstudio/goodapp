@@ -26,6 +26,7 @@ const stars = [
 
 export function SphereExecutorPage() {
   const [tab, setTab] = useState<SphereTab>(currentTab)
+  const downloadAvailable = sphereRelease.downloadAvailable && Boolean(sphereRelease.downloadUrl)
 
   useEffect(() => {
     const syncTab = () => setTab(currentTab())
@@ -59,12 +60,12 @@ export function SphereExecutorPage() {
             <p className="sphere-coming">Current version <span>{sphereRelease.version}</span></p>
             <p className="sphere-description">Our own executor, with a Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
             <div className="sphere-actions" id="sphere-download">
-              {sphereRelease.downloadUrl ? <a className="sphere-primary sphere-download-link" href={sphereRelease.downloadUrl} download="Sphere.exe" aria-describedby="sphere-download-status sphere-download-warning" onClick={confirmDownload}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
+              {downloadAvailable ? <a className="sphere-primary" href={sphereRelease.downloadUrl} download="Sphere.exe" aria-describedby="sphere-download-status sphere-download-warning" onClick={confirmDownload}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status sphere-download-warning"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
               <a className="sphere-secondary" href="#sphere-preview" onClick={() => setTab('overview')}><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
               <a className="sphere-secondary" href="/executors">Browse executors <ArrowUpRight size={17} /></a>
               <a className="sphere-secondary" href="#faq" onClick={() => setTab('faq')}>Is Sphere safe? Read the FAQ <ArrowRight size={17} /></a>
             </div>
-            <p className="sphere-availability" id="sphere-download-status"><span /> {sphereRelease.downloadUrl ? 'Latest release available for Windows.' : 'Download not available yet.'}</p>
+            <p className="sphere-availability" id="sphere-download-status"><span /> {downloadAvailable ? 'Latest release available for Windows.' : 'Download not available yet.'}</p>
             <p className="sphere-download-warning" id="sphere-download-warning">{downloadWarning}</p>
           </div>
 

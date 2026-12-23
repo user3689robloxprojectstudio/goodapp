@@ -33,7 +33,7 @@ const pageMocks = {
   './pages': { PageFrame: 'page-frame' },
   'lucide-react': new Proxy({}, { get: (_, key) => key }),
   react: { useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}], useEffect: () => {} },
-  './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '', notes: [] } },
+  './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '', downloadAvailable: false, notes: [] } },
 }
 
 test('Sphere renders an accessible release page using its own icon, screenshots, and Python/API details', () => {
@@ -57,7 +57,8 @@ test('Sphere renders an accessible release page using its own icon, screenshots,
   assert.equal(fs.existsSync(path.join(root, 'public', 'assets', 'sphere executor icon.png')), true)
   const downloadButton = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
   assert.equal(downloadButton.props.disabled, true)
-  assert.equal(downloadButton.props['aria-describedby'], 'sphere-download-status')
+  assert.equal(downloadButton.props['aria-describedby'], 'sphere-download-status sphere-download-warning')
+  assert.equal(downloadButton.props.onClick, undefined)
   assert.match(text(elements(page, 'p').find((item) => item.props.id === 'sphere-download-warning')), /Use at your own risk/)
   assert.ok(elements(page, 'a').some((link) => link.props.href === '/executors'))
   assert.ok(elements(page, 'a').some((link) => link.props.href === '#sphere-preview'))
@@ -106,20 +107,19 @@ test('Sphere is linked from navigation and has reduced-motion and responsive sty
   assert.ok(vercel.rewrites.some((entry) => entry.source === '/executor' && entry.destination === '/executor.html'))
 })
 
-test('Sphere renders the configured official URL as the latest download', () => {
+test('Sphere renders the configured official URL as the latest download only when enabled', () => {
   const downloadUrl = 'https://scriptsforexe.net/executor/Sphere.exe'
   const confirmations = []
   let proceed = false
   const browser = { location: { hash: '' }, confirm: (message) => { confirmations.push(message); return proceed } }
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
     ...pageMocks,
-    './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl, notes: ['Improved update checking.'] } },
+    './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl, downloadAvailable: true, notes: ['Improved update checking.'] } },
   }, { window: browser })
   const page = SphereExecutorPage()
   const download = elements(page, 'a').find((link) => text(link).includes('Download latest release'))
   assert.equal(download.props.href, downloadUrl)
   assert.equal(download.props.download, 'Sphere.exe')
-  assert.ok(download.props.className.split(' ').includes('sphere-download-link'))
   assert.equal(download.props['aria-describedby'], 'sphere-download-status sphere-download-warning')
   assert.equal(elements(page, 'button').some((button) => text(button).includes('Download latest release')), false)
   assert.match(text(page), /Latest release available for Windows/)
@@ -136,9 +136,22 @@ test('Sphere renders the configured official URL as the latest download', () => 
   assert.equal(prevented, false)
   download.props.onClick({ ...event, ctrlKey: true })
   assert.equal(confirmations.length, 2)
-  const styles = fs.readFileSync(path.join(root, 'src', 'styles.css'), 'utf8')
-  assert.match(styles, /\.sphere-download-link \{[^}]*filter: blur\(3px\)/)
-  assert.match(styles, /\.sphere-download-link:hover, \.sphere-download-link:focus \{ filter: none; \}/)
+})
+
+test('Sphere keeps a configured download disabled and does not render its link by default', () => {
+  const release = load('sphere-release.ts').sphereRelease
+  assert.equal(release.downloadAvailable, false)
+  assert.ok(release.downloadUrl)
+  const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
+    ...pageMocks,
+    './sphere-release': { sphereRelease: release },
+  })
+  const page = SphereExecutorPage()
+  const download = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
+  assert.equal(download.props.disabled, true)
+  assert.equal(download.props.onClick, undefined)
+  assert.equal(elements(page, 'a').some((link) => link.props.href === release.downloadUrl), false)
+  assert.match(text(page), /Download not available yet/)
 })
 
 test('the Updates tab opens directly, switches panels, and supports keyboard navigation', () => {
