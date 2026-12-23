@@ -116,6 +116,7 @@ export function PageFrame({ children, current, headerContent, hideChrome = false
           <a href="/home">Discover</a>
           <a href="/creators" className={current === 'creators' ? 'current' : ''}>Creators</a>
           <a href="/executors" className={current === 'executors' ? 'current' : ''}>Executors</a>
+          <a href="/executor" className={current === 'sphere' ? 'current' : ''}>Our executor</a>
           <a href="/obfuscator" className={current === 'obfuscator' ? 'current' : ''}>Obfuscator</a>
           <a href="/upload" className={current === 'upload' ? 'current' : ''}><Upload size={14} /> Upload</a>
           <a href="/upload-key" className={current === 'upload-key' ? 'current' : ''}>Key upload</a>

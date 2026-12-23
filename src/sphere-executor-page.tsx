@@ -1,0 +1,78 @@
+import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Command, Cpu, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { PageFrame } from './pages'
+
+const stars = [
+  [8, 18, 3], [18, 70, 2], [28, 13, 2], [39, 80, 3], [53, 10, 2],
+  [67, 77, 3], [76, 19, 2], [88, 64, 3], [93, 33, 2], [12, 42, 2],
+  [34, 34, 2], [62, 54, 2], [82, 87, 2], [47, 61, 2], [72, 45, 2],
+]
+
+export function SphereExecutorPage() {
+  return (
+    <PageFrame current="sphere">
+      <section className="sphere-page" aria-labelledby="sphere-title">
+        <a className="back-link sphere-back" href="/home"><ArrowLeft size={15} /> Back to library</a>
+
+        <div className="sphere-hero">
+          <div className="sphere-stars" aria-hidden="true">
+            {stars.map(([left, top, size], index) => <i key={index} style={{ left: `${left}%`, top: `${top}%`, '--star-size': `${size}px`, '--star-delay': `${index * -.43}s` } as CSSProperties} />)}
+          </div>
+
+          <div className="sphere-copy">
+            <div className="sphere-kicker"><span><Sparkles size={15} /></span> A NEW WAY TO EXECUTE <i /> BY SCRIPTSFOREXE</div>
+            <h1 id="sphere-title">Meet <span>Sphere.</span></h1>
+            <p className="sphere-coming">Coming soon<span>.</span></p>
+            <p className="sphere-description">Our own executor is taking shape. A Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
+            <div className="sphere-actions">
+              <a className="sphere-primary" href="#sphere-preview"><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
+              <a className="sphere-secondary" href="/executors">Browse executors <ArrowUpRight size={17} /></a>
+            </div>
+            <p className="sphere-availability"><span /> In development <i /> No download available yet.</p>
+          </div>
+
+          <div className="sphere-visual" aria-hidden="true">
+            <div className="sphere-halo" />
+            <div className="sphere-grid" />
+            <div className="sphere-orbit sphere-orbit-one"><i /></div>
+            <div className="sphere-orbit sphere-orbit-two"><i /></div>
+            <div className="sphere-orbit sphere-orbit-three" />
+            <div className="sphere-core"><img src="/assets/sphere%20executor%20icon.png" alt="" width="230" height="230" fetchPriority="high" /></div>
+            <div className="sphere-float sphere-float-python"><Code2 size={18} /><span><b>Python</b><small>MAIN INTERFACE</small></span></div>
+            <div className="sphere-float sphere-float-api"><Zap size={18} /><span><b>WeAreDevsAPI</b><small>UNDER THE HOOD</small></span></div>
+            <span className="sphere-coordinate sphere-coordinate-top">01 / SPHERE</span>
+            <span className="sphere-coordinate sphere-coordinate-bottom">BUILT TO GO BEYOND.</span>
+          </div>
+        </div>
+
+        <section className="sphere-features" aria-label="What powers Sphere">
+          <article><span className="sphere-feature-icon"><Code2 size={21} /></span><div><h2>Python at the core.</h2><p>A Python-based main interface, designed to keep things clear and familiar.</p></div><span className="sphere-feature-number">01</span></article>
+          <article><span className="sphere-feature-icon"><Zap size={21} /></span><div><h2>Powered by WeAreDevsAPI.</h2><p>Built around WeAreDevsAPI for the executor functionality.</p></div><span className="sphere-feature-number">02</span></article>
+          <article><span className="sphere-feature-icon"><Orbit size={21} /></span><div><h2>Something worth waiting for.</h2><p>Still in development. No release date or download is available yet.</p></div><span className="sphere-feature-number">03</span></article>
+        </section>
+
+        <section className="sphere-preview" id="sphere-preview" aria-labelledby="sphere-preview-title">
+          <div className="sphere-preview-copy">
+            <p className="sphere-section-kicker"><span /> BEHIND THE SCENES <i /> 01</p>
+            <h2 id="sphere-preview-title">A little <span>space</span> for big ideas.</h2>
+            <p>Here’s a glimpse at the direction we’re taking: a focused workspace, a little bit of atmosphere, and room to make it yours.</p>
+            <p className="sphere-preview-note"><Sparkles size={16} /> Illustrative interface preview; not a live session.</p>
+          </div>
+          <div className="sphere-window">
+            <div className="sphere-window-bar"><div><i /><i /><i /></div><span><img src="/assets/sphere%20executor%20icon.png" alt="" width="18" height="18" /> sphere / workspace</span><Command size={15} /></div>
+            <div className="sphere-window-content">
+              <div className="sphere-window-sidebar" aria-hidden="true"><Code2 size={18} /><Terminal size={18} /><Cpu size={18} /></div>
+              <div className="sphere-code">
+                <div className="sphere-code-tabs"><span><Code2 size={13} /> main.py <i /></span><small>PYTHON</small></div>
+                <div className="sphere-code-lines"><div><i>01</i><span><b>from</b> sphere <b>import</b> <em>Executor</em></span></div><div><i>02</i><span /></div><div><i>03</i><span className="sphere-code-comment"># Something good is on the way.</span></div><div><i>04</i><span>executor = <em>Executor</em>()</span></div><div><i>05</i><span>executor.<strong>ready</strong>()<i className="sphere-caret" /></span></div></div>
+                <div className="sphere-console"><span><i /> SPHERE / IN DEVELOPMENT</span><small>Stay curious. <Sparkles size={12} /></small></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="sphere-footer"><span><Orbit size={18} /> Made for the curious.</span><a href="https://wearedevs.net/" target="_blank" rel="noreferrer">Learn about WeAreDevs <ExternalLink size={14} /></a></div>
+      </section>
+    </PageFrame>
+  )
+}

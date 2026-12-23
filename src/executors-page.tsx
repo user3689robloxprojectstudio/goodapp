@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, Code2, RefreshCw, Search } from 'lucide-react'
 import { PageFrame } from './pages'
 import RobloxVersions from './RobloxVersions'
 import { supabase } from './supabase'
+import { SphereExecutorPage } from './sphere-executor-page'
 
 type Executor = {
   id: string
@@ -125,6 +126,11 @@ export function ExecutorsPage() {
     <PageFrame current="executors" headerContent={<RobloxVersions />}>
       <section className="executor-directory">
         <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
+        <a className="executor-own-link" href="/executor">
+          <img src="/assets/sphere%20executor%20icon.png" alt="" width="42" height="42" />
+          <span><strong>Meet Sphere, our executor.</strong><small>Coming soon — a Python interface powered by WeAreDevsAPI.</small></span>
+          <ArrowUpRight size={19} />
+        </a>
         <div className="admin-page-heading">
           <div>
             <span className="standalone-eyebrow"><Code2 size={14} /> WEAO STATUS DIRECTORY</span>
@@ -178,6 +184,21 @@ function featureValue(value: boolean | null | undefined) {
 export function ExecutorDetailPage() {
   const id = new URLSearchParams(window.location.search).get('id')
   const { executors, loading, error, refresh } = useWeaoExecutors(Boolean(id))
+
+  useEffect(() => {
+    if (!id) return
+    document.title = 'Executor details — ScriptsForExe.net'
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (description) description.content = 'View executor details reported by WEAO on ScriptsForExe.net.'
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (icon) {
+      icon.type = 'image/svg+xml'
+      icon.href = '/assets/brand-icon.svg'
+    }
+  }, [id])
+
+  if (!id) return <SphereExecutorPage />
+
   const executor = executors.find((item) => item.id === id)
   const links = executor ? [
     { label: 'Website', url: safeWebsite(executor.website) },
