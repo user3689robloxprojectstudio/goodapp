@@ -4,8 +4,30 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
+const versionPath = '/executor/version.json'
+const versionHeaders = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'public, max-age=60',
+  'Access-Control-Allow-Origin': '*',
+}
+
+function addVersionHeaders(request: { url?: string }, response: { setHeader(name: string, value: string): unknown }, next: () => void) {
+  if (request.url?.split('?')[0] === versionPath) {
+    Object.entries(versionHeaders).forEach(([key, value]) => response.setHeader(key, value))
+  }
+  next()
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'sphere-version-headers',
+    configureServer(server) {
+      server.middlewares.use(addVersionHeaders)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(addVersionHeaders)
+    },
+  }],
   build: {
     rollupOptions: {
       input: {

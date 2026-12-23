@@ -32,9 +32,10 @@ function text(element) {
 const pageMocks = {
   './pages': { PageFrame: 'page-frame' },
   'lucide-react': new Proxy({}, { get: (_, key) => key }),
+  './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '' } },
 }
 
-test('Sphere renders an accessible coming-soon page using its own icon and Python/API details', () => {
+test('Sphere renders an accessible release page using its own icon and Python/API details', () => {
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', pageMocks)
   const page = SphereExecutorPage()
   assert.equal(page.type, 'page-frame')
@@ -42,16 +43,18 @@ test('Sphere renders an accessible coming-soon page using its own icon and Pytho
   const heading = elements(page, 'h1')[0]
   assert.equal(heading.props.id, 'sphere-title')
   assert.equal(text(heading), 'Meet  Sphere.')
-  assert.match(text(page), /Coming soon/)
+  assert.match(text(page), /Current version\s+v\.1\.000\.1/)
   assert.match(text(page), /Python-based main interface/)
   assert.match(text(page), /WeAreDevsAPI/)
-  assert.match(text(page), /No release date or download is available yet/)
+  assert.match(text(page), /Download not available yet/)
   assert.match(text(page), /not a live session/)
   const images = elements(page, 'img')
   assert.ok(images.length >= 2)
   assert.ok(images.every((image) => image.props.src === '/assets/sphere%20executor%20icon.png'))
   assert.equal(fs.existsSync(path.join(root, 'public', 'assets', 'sphere executor icon.png')), true)
-  assert.equal(elements(page, 'button').length, 0)
+  const downloadButton = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
+  assert.equal(downloadButton.props.disabled, true)
+  assert.equal(downloadButton.props['aria-describedby'], 'sphere-download-status')
   assert.ok(elements(page, 'a').some((link) => link.props.href === '/executors'))
   assert.ok(elements(page, 'a').some((link) => link.props.href === '#sphere-preview'))
   assert.ok(elements(page, 'section').some((section) => section.props.id === 'sphere-preview'))
@@ -87,6 +90,55 @@ test('Sphere is linked from navigation and has reduced-motion and responsive sty
   assert.match(directory, /href="\/executor"/)
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.sphere-page \*, \.sphere-page \*::before, \.executor-own-link \{ animation: none !important; transition: none !important/)
   assert.match(styles, /@media \(max-width: 700px\)/)
-  assert.match(html, /Sphere Executor — Coming Soon/)
+  assert.match(html, /Sphere Executor — Current Version and Download/)
   assert.ok(vercel.rewrites.some((entry) => entry.source === '/executor' && entry.destination === '/executor.html'))
+})
+
+test('Sphere renders the configured official URL as the latest download', () => {
+  const downloadUrl = 'https://www.scriptsforexe.net/releases/Sphere-v.1.000.1.exe'
+  const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
+    ...pageMocks,
+    './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl } },
+  })
+  const page = SphereExecutorPage()
+  const download = elements(page, 'a').find((link) => text(link).includes('Download latest release'))
+  assert.equal(download.props.href, downloadUrl)
+  assert.equal(elements(page, 'button').some((button) => text(button).includes('Download latest release')), false)
+  assert.match(text(page), /Latest release available for Windows/)
+})
+
+test('the version endpoint returns only the published version with public caching and CORS', () => {
+  const raw = fs.readFileSync(path.join(root, 'public', 'executor', 'version.json'), 'utf8')
+  assert.deepEqual(JSON.parse(raw), { version: 'v.1.000.1' })
+  assert.equal(raw.trim(), '{"version":"v.1.000.1"}')
+  const release = load('sphere-release.ts').sphereRelease
+  assert.equal(release.version, JSON.parse(raw).version)
+  if (release.downloadUrl) {
+    const url = new URL(release.downloadUrl)
+    assert.equal(url.protocol, 'https:')
+    assert.equal(url.username, '')
+    assert.equal(url.password, '')
+  }
+  const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'))
+  const headers = Object.fromEntries(vercel.headers.find((entry) => entry.source === '/executor/version.json').headers.map(({ key, value }) => [key, value]))
+  assert.equal(headers['Content-Type'], 'application/json')
+  assert.equal(headers['Cache-Control'], 'public, max-age=60')
+  assert.equal(headers['Access-Control-Allow-Origin'], '*')
+})
+
+test('Vite serves the version endpoint as public, cacheable JSON over HTTP', async () => {
+  const { createServer } = await import('vite')
+  const server = await createServer({ root, server: { host: '127.0.0.1', port: 0, strictPort: true } })
+  try {
+    await server.listen()
+    const address = server.httpServer.address()
+    const response = await fetch(`http://127.0.0.1:${address.port}/executor/version.json`, { headers: { Origin: 'https://example.com' } })
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-type'), /^application\/json(?:;|$)/)
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=60')
+    assert.equal(response.headers.get('access-control-allow-origin'), '*')
+    assert.deepEqual(await response.json(), { version: 'v.1.000.1' })
+  } finally {
+    await server.close()
+  }
 })

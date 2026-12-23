@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Command, Cpu, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Command, Cpu, Download, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { PageFrame } from './pages'
+import { sphereRelease } from './sphere-release'
 
 const stars = [
   [8, 18, 3], [18, 70, 2], [28, 13, 2], [39, 80, 3], [53, 10, 2],
@@ -22,13 +23,14 @@ export function SphereExecutorPage() {
           <div className="sphere-copy">
             <div className="sphere-kicker"><span><Sparkles size={15} /></span> A NEW WAY TO EXECUTE <i /> BY SCRIPTSFOREXE</div>
             <h1 id="sphere-title">Meet <span>Sphere.</span></h1>
-            <p className="sphere-coming">Coming soon<span>.</span></p>
-            <p className="sphere-description">Our own executor is taking shape. A Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
+            <p className="sphere-coming">Current version <span>{sphereRelease.version}</span></p>
+            <p className="sphere-description">Our own executor, with a Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
             <div className="sphere-actions">
-              <a className="sphere-primary" href="#sphere-preview"><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
+              {sphereRelease.downloadUrl ? <a className="sphere-primary" href={sphereRelease.downloadUrl}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
+              <a className="sphere-secondary" href="#sphere-preview"><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
               <a className="sphere-secondary" href="/executors">Browse executors <ArrowUpRight size={17} /></a>
             </div>
-            <p className="sphere-availability"><span /> In development <i /> No download available yet.</p>
+            <p className="sphere-availability" id="sphere-download-status"><span /> {sphereRelease.downloadUrl ? 'Latest release available for Windows.' : 'Download not available yet.'}</p>
           </div>
 
           <div className="sphere-visual" aria-hidden="true">
@@ -48,7 +50,7 @@ export function SphereExecutorPage() {
         <section className="sphere-features" aria-label="What powers Sphere">
           <article><span className="sphere-feature-icon"><Code2 size={21} /></span><div><h2>Python at the core.</h2><p>A Python-based main interface, designed to keep things clear and familiar.</p></div><span className="sphere-feature-number">01</span></article>
           <article><span className="sphere-feature-icon"><Zap size={21} /></span><div><h2>Powered by WeAreDevsAPI.</h2><p>Built around WeAreDevsAPI for the executor functionality.</p></div><span className="sphere-feature-number">02</span></article>
-          <article><span className="sphere-feature-icon"><Orbit size={21} /></span><div><h2>Something worth waiting for.</h2><p>Still in development. No release date or download is available yet.</p></div><span className="sphere-feature-number">03</span></article>
+          <article><span className="sphere-feature-icon"><Orbit size={21} /></span><div><h2>Built for the curious.</h2><p>Get the latest release from this official page.</p></div><span className="sphere-feature-number">03</span></article>
         </section>
 
         <section className="sphere-preview" id="sphere-preview" aria-labelledby="sphere-preview-title">

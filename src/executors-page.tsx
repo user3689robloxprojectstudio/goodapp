@@ -128,7 +128,7 @@ export function ExecutorsPage() {
         <a className="back-link" href="/home"><ArrowLeft size={15} /> Back to library</a>
         <a className="executor-own-link" href="/executor">
           <img src="/assets/sphere%20executor%20icon.png" alt="" width="42" height="42" />
-          <span><strong>Meet Sphere, our executor.</strong><small>Coming soon — a Python interface powered by WeAreDevsAPI.</small></span>
+          <span><strong>Meet Sphere, our executor.</strong><small>A Python interface powered by WeAreDevsAPI.</small></span>
           <ArrowUpRight size={19} />
         </a>
         <div className="admin-page-heading">
