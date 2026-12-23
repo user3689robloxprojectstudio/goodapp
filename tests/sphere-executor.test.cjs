@@ -32,7 +32,8 @@ function text(element) {
 const pageMocks = {
   './pages': { PageFrame: 'page-frame' },
   'lucide-react': new Proxy({}, { get: (_, key) => key }),
-  './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '' } },
+  react: { useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}], useEffect: () => {} },
+  './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '', notes: [] } },
 }
 
 test('Sphere renders an accessible release page using its own icon and Python/API details', () => {
@@ -58,6 +59,12 @@ test('Sphere renders an accessible release page using its own icon and Python/AP
   assert.ok(elements(page, 'a').some((link) => link.props.href === '/executors'))
   assert.ok(elements(page, 'a').some((link) => link.props.href === '#sphere-preview'))
   assert.ok(elements(page, 'section').some((section) => section.props.id === 'sphere-preview'))
+  const tabs = elements(page, 'a').filter((link) => link.props.role === 'tab')
+  assert.deepEqual(tabs.map((tab) => text(tab)), ['Overview', 'Updates'])
+  assert.equal(tabs[0].props['aria-selected'], true)
+  assert.equal(tabs[1].props['aria-selected'], false)
+  assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, true)
+  assert.match(text(page), /No release notes have been provided for this version yet/)
 })
 
 test('the existing executor route shows Sphere without an ID and WEAO details with an ID', () => {
@@ -90,7 +97,7 @@ test('Sphere is linked from navigation and has reduced-motion and responsive sty
   assert.match(directory, /href="\/executor"/)
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.sphere-page \*, \.sphere-page \*::before, \.executor-own-link \{ animation: none !important; transition: none !important/)
   assert.match(styles, /@media \(max-width: 700px\)/)
-  assert.match(html, /Sphere Executor — Current Version and Download/)
+  assert.match(html, /Sphere Executor — Current Version, Download and Updates/)
   assert.ok(vercel.rewrites.some((entry) => entry.source === '/executor' && entry.destination === '/executor.html'))
 })
 
@@ -98,13 +105,55 @@ test('Sphere renders the configured official URL as the latest download', () => 
   const downloadUrl = 'https://www.scriptsforexe.net/releases/Sphere-v.1.000.1.exe'
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
     ...pageMocks,
-    './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl } },
+    './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl, notes: ['Improved update checking.'] } },
   })
   const page = SphereExecutorPage()
   const download = elements(page, 'a').find((link) => text(link).includes('Download latest release'))
   assert.equal(download.props.href, downloadUrl)
   assert.equal(elements(page, 'button').some((button) => text(button).includes('Download latest release')), false)
   assert.match(text(page), /Latest release available for Windows/)
+  assert.match(text(page), /Improved update checking/)
+})
+
+test('the Updates tab opens directly, switches panels, and supports keyboard navigation', () => {
+  let state
+  let currentHash = '#updates'
+  let effect
+  let focused
+  let clicked
+  const browser = { location: { get hash() { return currentHash } }, addEventListener: () => {}, removeEventListener: () => {} }
+  const document = { getElementById: (id) => ({ focus: () => { focused = id }, click: () => { clicked = id } }) }
+  const mocks = {
+    ...pageMocks,
+    react: {
+      useState: (initial) => {
+        if (state === undefined) state = initial()
+        return [state, (next) => { state = next }]
+      },
+      useEffect: (callback) => { effect = callback },
+    },
+  }
+  const { SphereExecutorPage } = load('sphere-executor-page.tsx', mocks, { window: browser, document })
+  let page = SphereExecutorPage()
+  let tabs = elements(page, 'a').filter((link) => link.props.role === 'tab')
+  assert.equal(tabs[1].props['aria-selected'], true)
+  assert.equal(tabs[1].props.tabIndex, 0)
+  assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, false)
+  assert.equal(elements(page, 'div').find((div) => div.props.id === 'overview').props.hidden, true)
+  let prevented = false
+  tabs[1].props.onKeyDown({ key: 'ArrowLeft', preventDefault: () => { prevented = true } })
+  assert.equal(prevented, true)
+  assert.equal(focused, 'sphere-tab-overview')
+  assert.equal(clicked, 'sphere-tab-overview')
+  tabs[0].props.onClick()
+  currentHash = ''
+  page = SphereExecutorPage()
+  tabs = elements(page, 'a').filter((link) => link.props.role === 'tab')
+  assert.equal(tabs[0].props['aria-selected'], true)
+  assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, true)
+  tabs[1].props.onClick()
+  assert.equal(state, 'updates')
+  assert.equal(typeof effect, 'function')
 })
 
 test('the version endpoint returns only the published version with public caching and CORS', () => {

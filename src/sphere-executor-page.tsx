@@ -1,7 +1,14 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Command, Cpu, Download, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import { PageFrame } from './pages'
 import { sphereRelease } from './sphere-release'
+
+type SphereTab = 'overview' | 'updates'
+
+function currentTab(): SphereTab {
+  return typeof window !== 'undefined' && window.location.hash === '#updates' ? 'updates' : 'overview'
+}
 
 const stars = [
   [8, 18, 3], [18, 70, 2], [28, 13, 2], [39, 80, 3], [53, 10, 2],
@@ -10,6 +17,23 @@ const stars = [
 ]
 
 export function SphereExecutorPage() {
+  const [tab, setTab] = useState<SphereTab>(currentTab)
+
+  useEffect(() => {
+    const syncTab = () => setTab(currentTab())
+    window.addEventListener('hashchange', syncTab)
+    return () => window.removeEventListener('hashchange', syncTab)
+  }, [])
+
+  const handleTabKey = (event: KeyboardEvent<HTMLAnchorElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const nextTab = event.key === 'Home' ? 'overview' : event.key === 'End' ? 'updates' : tab === 'overview' ? 'updates' : 'overview'
+    const nextLink = document.getElementById(`sphere-tab-${nextTab}`)
+    nextLink?.focus()
+    nextLink?.click()
+  }
+
   return (
     <PageFrame current="sphere">
       <section className="sphere-page" aria-labelledby="sphere-title">
@@ -25,9 +49,9 @@ export function SphereExecutorPage() {
             <h1 id="sphere-title">Meet <span>Sphere.</span></h1>
             <p className="sphere-coming">Current version <span>{sphereRelease.version}</span></p>
             <p className="sphere-description">Our own executor, with a Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
-            <div className="sphere-actions">
+            <div className="sphere-actions" id="sphere-download">
               {sphereRelease.downloadUrl ? <a className="sphere-primary" href={sphereRelease.downloadUrl}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
-              <a className="sphere-secondary" href="#sphere-preview"><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
+              <a className="sphere-secondary" href="#sphere-preview" onClick={() => setTab('overview')}><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
               <a className="sphere-secondary" href="/executors">Browse executors <ArrowUpRight size={17} /></a>
             </div>
             <p className="sphere-availability" id="sphere-download-status"><span /> {sphereRelease.downloadUrl ? 'Latest release available for Windows.' : 'Download not available yet.'}</p>
@@ -47,6 +71,14 @@ export function SphereExecutorPage() {
           </div>
         </div>
 
+        <nav className="sphere-tabs" aria-label="Sphere sections">
+          <div role="tablist" aria-label="Sphere information">
+            <a id="sphere-tab-overview" href="#overview" role="tab" aria-selected={tab === 'overview'} aria-controls="overview" tabIndex={tab === 'overview' ? 0 : -1} onClick={() => setTab('overview')} onKeyDown={handleTabKey}>Overview</a>
+            <a id="sphere-tab-updates" href="#updates" role="tab" aria-selected={tab === 'updates'} aria-controls="updates" tabIndex={tab === 'updates' ? 0 : -1} onClick={() => setTab('updates')} onKeyDown={handleTabKey}>Updates</a>
+          </div>
+        </nav>
+
+        <div id="overview" role="tabpanel" aria-labelledby="sphere-tab-overview" hidden={tab !== 'overview'} tabIndex={0}>
         <section className="sphere-features" aria-label="What powers Sphere">
           <article><span className="sphere-feature-icon"><Code2 size={21} /></span><div><h2>Python at the core.</h2><p>A Python-based main interface, designed to keep things clear and familiar.</p></div><span className="sphere-feature-number">01</span></article>
           <article><span className="sphere-feature-icon"><Zap size={21} /></span><div><h2>Powered by WeAreDevsAPI.</h2><p>Built around WeAreDevsAPI for the executor functionality.</p></div><span className="sphere-feature-number">02</span></article>
@@ -71,6 +103,17 @@ export function SphereExecutorPage() {
               </div>
             </div>
           </div>
+        </section>
+        </div>
+
+        <section className="sphere-updates" id="updates" role="tabpanel" aria-labelledby="sphere-tab-updates" hidden={tab !== 'updates'} tabIndex={0}>
+          <p className="sphere-section-kicker"><span /> RELEASE HISTORY</p>
+          <h2>Sphere updates</h2>
+          <p>Follow the latest Sphere release and check for changes here.</p>
+          <article>
+            <div className="sphere-update-heading"><h3>{sphereRelease.version}</h3><span>Current version</span></div>
+            {sphereRelease.notes.length ? <ul>{sphereRelease.notes.map((note) => <li key={note}>{note}</li>)}</ul> : <p>No release notes have been provided for this version yet.</p>}
+          </article>
         </section>
 
         <div className="sphere-footer"><span><Orbit size={18} /> Made for the curious.</span><a href="https://wearedevs.net/" target="_blank" rel="noreferrer">Learn about WeAreDevs <ExternalLink size={14} /></a></div>
