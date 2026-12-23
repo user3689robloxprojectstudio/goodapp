@@ -1494,9 +1494,11 @@ a { color: inherit; text-decoration: none; }
 .sphere-tabs a:hover, .sphere-tabs a[aria-selected="true"] { color: #e8d8ff; }
 .sphere-tabs a[aria-selected="true"]::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2px; border-radius: 2px; background: #b58aff; content: ""; }
 .sphere-page [role="tabpanel"][hidden] { display: none; }
-.sphere-updates { padding: 28px; border: 1px solid #382b4b; border-radius: 14px; background: #121017; }
-.sphere-updates h2 { margin: 0; color: #f3eff9; font: 700 28px "Space Grotesk", sans-serif; }
-.sphere-updates p { color: #a9a0ba; font-size: 13px; line-height: 1.6; }
+.sphere-updates, .sphere-faq { padding: 28px; border: 1px solid #382b4b; border-radius: 14px; background: #121017; }
+.sphere-updates h2, .sphere-faq h2 { margin: 0; color: #f3eff9; font: 700 28px "Space Grotesk", sans-serif; }
+.sphere-updates p, .sphere-faq p { color: #a9a0ba; font-size: 13px; line-height: 1.6; }
+.sphere-faq article { margin-top: 23px; padding-top: 18px; border-top: 1px solid #382b4b; }
+.sphere-faq h3 { margin: 0; color: #e8d8ff; font-size: 18px; }
 .sphere-updates article { margin-top: 23px; padding-top: 18px; border-top: 1px solid #382b4b; }
 .sphere-update-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .sphere-update-heading h3 { margin: 0; color: #e8d8ff; font-size: 18px; }

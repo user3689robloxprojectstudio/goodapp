@@ -60,11 +60,13 @@ test('Sphere renders an accessible release page using its own icon and Python/AP
   assert.ok(elements(page, 'a').some((link) => link.props.href === '#sphere-preview'))
   assert.ok(elements(page, 'section').some((section) => section.props.id === 'sphere-preview'))
   const tabs = elements(page, 'a').filter((link) => link.props.role === 'tab')
-  assert.deepEqual(tabs.map((tab) => text(tab)), ['Overview', 'Updates'])
+  assert.deepEqual(tabs.map((tab) => text(tab)), ['Overview', 'Updates', 'FAQ'])
   assert.equal(tabs[0].props['aria-selected'], true)
   assert.equal(tabs[1].props['aria-selected'], false)
+  assert.equal(tabs[2].props['aria-selected'], false)
   assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, true)
   assert.match(text(page), /No release notes have been provided for this version yet/)
+  assert.ok(elements(page, 'a').some((link) => link.props.href === '#faq' && text(link).includes('Is Sphere safe?')))
 })
 
 test('the existing executor route shows Sphere without an ID and WEAO details with an ID', () => {
@@ -153,7 +155,31 @@ test('the Updates tab opens directly, switches panels, and supports keyboard nav
   assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, true)
   tabs[1].props.onClick()
   assert.equal(state, 'updates')
+  page = SphereExecutorPage()
+  tabs = elements(page, 'a').filter((link) => link.props.role === 'tab')
+  tabs[1].props.onKeyDown({ key: 'ArrowRight', preventDefault: () => {} })
+  assert.equal(focused, 'sphere-tab-faq')
+  assert.equal(clicked, 'sphere-tab-faq')
+  tabs[1].props.onKeyDown({ key: 'End', preventDefault: () => {} })
+  assert.equal(clicked, 'sphere-tab-faq')
   assert.equal(typeof effect, 'function')
+})
+
+test('the FAQ explains VirusTotal flags without claiming Sphere is safe', () => {
+  const browser = { location: { hash: '#faq' } }
+  const { SphereExecutorPage } = load('sphere-executor-page.tsx', pageMocks, { window: browser })
+  const page = SphereExecutorPage()
+  const faq = elements(page, 'section').find((section) => section.props.id === 'faq')
+  const tabs = elements(page, 'a').filter((link) => link.props.role === 'tab')
+  assert.equal(faq.props.hidden, false)
+  assert.equal(faq.props['aria-labelledby'], 'sphere-tab-faq')
+  assert.equal(tabs[2].props['aria-selected'], true)
+  assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, true)
+  assert.match(text(faq), /Is Sphere safe\? Why does VirusTotal flag it\?/)
+  assert.match(text(faq), /natural behavior of an executor/)
+  assert.match(text(faq), /does not prove that it is safe/)
+  assert.match(text(faq), /not independently verified that Sphere is safe or virus-free/)
+  assert.match(text(faq), /don’t disable your antivirus/)
 })
 
 test('the version endpoint returns only the published version with public caching and CORS', () => {

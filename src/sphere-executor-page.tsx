@@ -4,10 +4,12 @@ import type { CSSProperties, KeyboardEvent } from 'react'
 import { PageFrame } from './pages'
 import { sphereRelease } from './sphere-release'
 
-type SphereTab = 'overview' | 'updates'
+type SphereTab = 'overview' | 'updates' | 'faq'
+const sphereTabs: SphereTab[] = ['overview', 'updates', 'faq']
 
 function currentTab(): SphereTab {
-  return typeof window !== 'undefined' && window.location.hash === '#updates' ? 'updates' : 'overview'
+  if (typeof window === 'undefined') return 'overview'
+  return window.location.hash === '#updates' ? 'updates' : window.location.hash === '#faq' ? 'faq' : 'overview'
 }
 
 const stars = [
@@ -28,7 +30,8 @@ export function SphereExecutorPage() {
   const handleTabKey = (event: KeyboardEvent<HTMLAnchorElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const nextTab = event.key === 'Home' ? 'overview' : event.key === 'End' ? 'updates' : tab === 'overview' ? 'updates' : 'overview'
+    const index = sphereTabs.indexOf(tab)
+    const nextTab = event.key === 'Home' ? 'overview' : event.key === 'End' ? 'faq' : sphereTabs[(index + (event.key === 'ArrowRight' ? 1 : sphereTabs.length - 1)) % sphereTabs.length]
     const nextLink = document.getElementById(`sphere-tab-${nextTab}`)
     nextLink?.focus()
     nextLink?.click()
@@ -53,6 +56,7 @@ export function SphereExecutorPage() {
               {sphereRelease.downloadUrl ? <a className="sphere-primary" href={sphereRelease.downloadUrl}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
               <a className="sphere-secondary" href="#sphere-preview" onClick={() => setTab('overview')}><Terminal size={18} /> Explore the preview <ArrowRight size={17} /></a>
               <a className="sphere-secondary" href="/executors">Browse executors <ArrowUpRight size={17} /></a>
+              <a className="sphere-secondary" href="#faq" onClick={() => setTab('faq')}>Is Sphere safe? Read the FAQ <ArrowRight size={17} /></a>
             </div>
             <p className="sphere-availability" id="sphere-download-status"><span /> {sphereRelease.downloadUrl ? 'Latest release available for Windows.' : 'Download not available yet.'}</p>
           </div>
@@ -75,6 +79,7 @@ export function SphereExecutorPage() {
           <div role="tablist" aria-label="Sphere information">
             <a id="sphere-tab-overview" href="#overview" role="tab" aria-selected={tab === 'overview'} aria-controls="overview" tabIndex={tab === 'overview' ? 0 : -1} onClick={() => setTab('overview')} onKeyDown={handleTabKey}>Overview</a>
             <a id="sphere-tab-updates" href="#updates" role="tab" aria-selected={tab === 'updates'} aria-controls="updates" tabIndex={tab === 'updates' ? 0 : -1} onClick={() => setTab('updates')} onKeyDown={handleTabKey}>Updates</a>
+            <a id="sphere-tab-faq" href="#faq" role="tab" aria-selected={tab === 'faq'} aria-controls="faq" tabIndex={tab === 'faq' ? 0 : -1} onClick={() => setTab('faq')} onKeyDown={handleTabKey}>FAQ</a>
           </div>
         </nav>
 
@@ -113,6 +118,16 @@ export function SphereExecutorPage() {
           <article>
             <div className="sphere-update-heading"><h3>{sphereRelease.version}</h3><span>Current version</span></div>
             {sphereRelease.notes.length ? <ul>{sphereRelease.notes.map((note) => <li key={note}>{note}</li>)}</ul> : <p>No release notes have been provided for this version yet.</p>}
+          </article>
+        </section>
+
+        <section className="sphere-faq" id="faq" role="tabpanel" aria-labelledby="sphere-tab-faq" hidden={tab !== 'faq'} tabIndex={0}>
+          <p className="sphere-section-kicker"><span /> FREQUENTLY ASKED QUESTIONS</p>
+          <h2>Sphere FAQ</h2>
+          <article>
+            <h3>Is Sphere safe? Why does VirusTotal flag it?</h3>
+            <p>VirusTotal reports detections from multiple security vendors. Some may flag executors because of how they operate; this can be the natural behavior of an executor, not necessarily malware. A flag alone does not prove that a file is harmful, but it also does not prove that it is safe.</p>
+            <p>We have not independently verified that Sphere is safe or virus-free. If you choose to use it, download only from the official link on this page when available, and don’t disable your antivirus or security protections just to run it.</p>
           </article>
         </section>
 
