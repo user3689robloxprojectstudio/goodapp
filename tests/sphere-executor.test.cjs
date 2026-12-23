@@ -52,7 +52,13 @@ test('Sphere renders an accessible release page using its own icon, screenshots,
   const images = elements(page, 'img')
   assert.deepEqual(images.map((image) => image.props.src), ['/assets/sphere%20executor%20icon.png', '/exeimages/1image.png', '/exeimages/2img.png'])
   assert.ok(images.slice(1).every((image) => image.props.alt && image.props.loading === 'lazy' && image.props.width > 0 && image.props.height > 0))
-  assert.ok(images.slice(1).every((image) => fs.existsSync(path.join(root, 'public', image.props.src))))
+  assert.deepEqual(images.slice(1).map((image) => [Number(image.props.width), Number(image.props.height)]), [[1069, 746], [1070, 754]])
+  for (const image of images.slice(1)) {
+    const data = fs.readFileSync(path.join(root, 'public', image.props.src))
+    assert.equal(data.readUInt32BE(16), Number(image.props.width))
+    assert.equal(data.readUInt32BE(20), Number(image.props.height))
+  }
+  assert.match(images[1].props.alt, /shortcuts, recent update, and client details/)
   assert.deepEqual(elements(page, 'figcaption').map(text), ['01 / Home', '02 / Script editor'])
   assert.equal(fs.existsSync(path.join(root, 'public', 'assets', 'sphere executor icon.png')), true)
   const downloadButton = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
@@ -138,15 +144,24 @@ test('Sphere renders the configured official URL as the latest download only whe
   assert.equal(confirmations.length, 2)
 })
 
-test('Sphere keeps a configured download disabled and does not render its link by default', () => {
+test('Sphere enables the bundled download by default and hides the link when explicitly disabled', () => {
   const release = load('sphere-release.ts').sphereRelease
-  assert.equal(release.downloadAvailable, false)
-  assert.ok(release.downloadUrl)
+  assert.equal(release.downloadAvailable, true)
+  assert.equal(release.downloadUrl, 'https://scriptsforexe.net/executor/Sphere.exe')
+  const bundled = path.join(root, 'public', new URL(release.downloadUrl).pathname)
+  assert.equal(fs.readFileSync(bundled).subarray(0, 2).toString(), 'MZ')
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
     ...pageMocks,
     './sphere-release': { sphereRelease: release },
   })
-  const page = SphereExecutorPage()
+  const availablePage = SphereExecutorPage()
+  assert.equal(elements(availablePage, 'a').some((link) => link.props.href === release.downloadUrl), true)
+  assert.match(text(availablePage), /Latest release available for Windows/)
+  const disabled = load('sphere-executor-page.tsx', {
+    ...pageMocks,
+    './sphere-release': { sphereRelease: { ...release, downloadAvailable: false } },
+  }).SphereExecutorPage
+  const page = disabled()
   const download = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
   assert.equal(download.props.disabled, true)
   assert.equal(download.props.onClick, undefined)
@@ -236,9 +251,12 @@ test('the version endpoint returns only the published version with public cachin
   assert.equal(headers['Content-Type'], 'application/json')
   assert.equal(headers['Cache-Control'], 'public, max-age=60')
   assert.equal(headers['Access-Control-Allow-Origin'], '*')
+  const downloadHeaders = Object.fromEntries(vercel.headers.find((entry) => entry.source === '/executor/Sphere.exe').headers.map(({ key, value }) => [key, value]))
+  assert.equal(downloadHeaders['Content-Type'], 'application/octet-stream')
+  assert.equal(downloadHeaders['Content-Disposition'], 'attachment; filename="Sphere.exe"')
 })
 
-test('Vite serves the version endpoint as public, cacheable JSON and the screenshots as PNGs', async () => {
+test('Vite serves the version endpoint as public, cacheable JSON, the executable as an attachment, and the screenshots as PNGs', async () => {
   const { createServer } = await import('vite')
   const server = await createServer({ root, optimizeDeps: { noDiscovery: true, include: [] }, server: { host: '127.0.0.1', port: 0, strictPort: true } })
   try {
@@ -250,7 +268,12 @@ test('Vite serves the version endpoint as public, cacheable JSON and the screens
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60')
     assert.equal(response.headers.get('access-control-allow-origin'), '*')
     assert.deepEqual(await response.json(), { version: 'v.1.000.1' })
-    for (const [name, width, height] of [['1image.png', 1071, 754], ['2img.png', 1069, 753]]) {
+    const download = await fetch(`http://127.0.0.1:${address.port}/executor/Sphere.exe?release=latest`, { method: 'HEAD' })
+    assert.equal(download.status, 200)
+    assert.equal(download.headers.get('content-type'), 'application/octet-stream')
+    assert.equal(download.headers.get('content-disposition'), 'attachment; filename="Sphere.exe"')
+    assert.equal(Number(download.headers.get('content-length')), fs.statSync(path.join(root, 'public', 'executor', 'Sphere.exe')).size)
+    for (const [name, width, height] of [['1image.png', 1069, 746], ['2img.png', 1070, 754]]) {
       const image = await fetch(`http://127.0.0.1:${address.port}/exeimages/${name}`)
       assert.equal(image.status, 200)
       assert.match(image.headers.get('content-type'), /^image\/png(?:;|$)/)

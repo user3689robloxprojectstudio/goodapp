@@ -10,22 +10,27 @@ const versionHeaders = {
   'Cache-Control': 'public, max-age=60',
   'Access-Control-Allow-Origin': '*',
 }
+const downloadPath = '/executor/Sphere.exe'
+const downloadHeaders = {
+  'Content-Type': 'application/octet-stream',
+  'Content-Disposition': 'attachment; filename="Sphere.exe"',
+}
 
-function addVersionHeaders(request: { url?: string }, response: { setHeader(name: string, value: string): unknown }, next: () => void) {
-  if (request.url?.split('?')[0] === versionPath) {
-    Object.entries(versionHeaders).forEach(([key, value]) => response.setHeader(key, value))
-  }
+function addReleaseHeaders(request: { url?: string }, response: { setHeader(name: string, value: string): unknown }, next: () => void) {
+  const path = request.url?.split('?')[0]
+  const headers = path === versionPath ? versionHeaders : path === downloadPath ? downloadHeaders : null
+  if (headers) Object.entries(headers).forEach(([key, value]) => response.setHeader(key, value))
   next()
 }
 
 export default defineConfig({
   plugins: [react(), {
-    name: 'sphere-version-headers',
+    name: 'sphere-release-headers',
     configureServer(server) {
-      server.middlewares.use(addVersionHeaders)
+      server.middlewares.use(addReleaseHeaders)
     },
     configurePreviewServer(server) {
-      server.middlewares.use(addVersionHeaders)
+      server.middlewares.use(addReleaseHeaders)
     },
   }],
   build: {

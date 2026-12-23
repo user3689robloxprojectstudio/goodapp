@@ -106,8 +106,8 @@ export function SphereExecutorPage() {
             <p className="sphere-preview-note"><Sparkles size={16} /> Screenshots of Sphere; not a live session.</p>
           </div>
           <div className="sphere-screenshots">
-            <figure><img src="/exeimages/1image.png" alt="Sphere home screen showing the welcome page and navigation for scripts, clients, and logs" width="1071" height="754" loading="lazy" /><figcaption>01 / Home</figcaption></figure>
-            <figure><img src="/exeimages/2img.png" alt="Sphere script editor showing a Lua script and controls to open, save, clear, and execute it" width="1069" height="753" loading="lazy" /><figcaption>02 / Script editor</figcaption></figure>
+            <figure><img src="/exeimages/1image.png" alt="Sphere home screen showing the welcome page, shortcuts, recent update, and client details" width="1069" height="746" loading="lazy" /><figcaption>01 / Home</figcaption></figure>
+            <figure><img src="/exeimages/2img.png" alt="Sphere script editor showing a Lua script and controls to open, save, clear, and execute it" width="1070" height="754" loading="lazy" /><figcaption>02 / Script editor</figcaption></figure>
           </div>
         </section>
         </div>
