@@ -33,7 +33,7 @@ const pageMocks = {
   './pages': { PageFrame: 'page-frame' },
   'lucide-react': new Proxy({}, { get: (_, key) => key }),
   react: { useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}], useEffect: () => {} },
-  './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl: '', downloadAvailable: false, notes: [] } },
+  './sphere-release': { sphereRelease: { version: 'v.1.000.2', downloadUrl: '', downloadAvailable: false, notes: [] } },
 }
 
 test('Sphere renders an accessible release page using its own icon, screenshots, and Python/API details', () => {
@@ -44,7 +44,7 @@ test('Sphere renders an accessible release page using its own icon, screenshots,
   const heading = elements(page, 'h1')[0]
   assert.equal(heading.props.id, 'sphere-title')
   assert.equal(text(heading), 'Meet  Sphere.')
-  assert.match(text(page), /Current version\s+v\.1\.000\.1/)
+  assert.match(text(page), /Current version\s+v\.1\.000\.2/)
   assert.match(text(page), /Python-based main interface/)
   assert.match(text(page), /WeAreDevsAPI/)
   assert.match(text(page), /Download not available yet/)
@@ -120,7 +120,7 @@ test('Sphere renders the configured official URL as the latest download only whe
   const browser = { location: { hash: '' }, confirm: (message) => { confirmations.push(message); return proceed } }
   const { SphereExecutorPage } = load('sphere-executor-page.tsx', {
     ...pageMocks,
-    './sphere-release': { sphereRelease: { version: 'v.1.000.1', downloadUrl, downloadAvailable: true, notes: ['Improved update checking.'] } },
+    './sphere-release': { sphereRelease: { version: 'v.1.000.2', downloadUrl, downloadAvailable: true, notes: ['Improved update checking.'] } },
   }, { window: browser })
   const page = SphereExecutorPage()
   const download = elements(page, 'a').find((link) => text(link).includes('Download latest release'))
@@ -237,8 +237,8 @@ test('the FAQ explains VirusTotal flags without claiming Sphere is safe', () => 
 
 test('the version endpoint returns only the published version with public caching and CORS', () => {
   const raw = fs.readFileSync(path.join(root, 'public', 'executor', 'version.json'), 'utf8')
-  assert.deepEqual(JSON.parse(raw), { version: 'v.1.000.1' })
-  assert.equal(raw.trim(), '{"version":"v.1.000.1"}')
+  assert.deepEqual(JSON.parse(raw), { version: 'v.1.000.2' })
+  assert.equal(raw.trim(), '{"version":"v.1.000.2"}')
   const release = load('sphere-release.ts').sphereRelease
   assert.equal(release.version, JSON.parse(raw).version)
   assert.equal(release.downloadUrl, 'https://scriptsforexe.net/executor/Sphere.exe')
@@ -267,7 +267,7 @@ test('Vite serves the version endpoint as public, cacheable JSON, the executable
     assert.match(response.headers.get('content-type'), /^application\/json(?:;|$)/)
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60')
     assert.equal(response.headers.get('access-control-allow-origin'), '*')
-    assert.deepEqual(await response.json(), { version: 'v.1.000.1' })
+    assert.deepEqual(await response.json(), { version: 'v.1.000.2' })
     const download = await fetch(`http://127.0.0.1:${address.port}/executor/Sphere.exe?release=latest`, { method: 'HEAD' })
     assert.equal(download.status, 200)
     assert.equal(download.headers.get('content-type'), 'application/octet-stream')

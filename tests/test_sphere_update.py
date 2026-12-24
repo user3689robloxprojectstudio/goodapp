@@ -37,6 +37,7 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(compare_versions("v.1.9.99", "v.1.10.0"), -1)
         self.assertEqual(compare_versions("v.1.999.99", "v.2.0.0"), -1)
         self.assertEqual(compare_versions("v.1.000.10", "v.1.000.2"), 1)
+        self.assertEqual(compare_versions("v.1.000.2", "v.1.000.1"), 1)
         self.assertEqual(parse_version("v.1.000.1"), (1, 0, 1))
 
     def test_invalid_versions_are_rejected(self):
@@ -46,7 +47,7 @@ class VersionTests(unittest.TestCase):
 
     def test_endpoint_shape_and_request(self):
         payload = (ROOT / "public/executor/version.json").read_bytes()
-        self.assertEqual(json.loads(payload), {"version": "v.1.000.1"})
+        self.assertEqual(json.loads(payload), {"version": "v.1.000.2"})
 
         def open_url(req, timeout):
             self.assertEqual(req.full_url, VERSION_URL)
@@ -54,14 +55,14 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(timeout, 10)
             return Response(payload)
 
-        self.assertEqual(fetch_latest_version(open_url), "v.1.000.1")
+        self.assertEqual(fetch_latest_version(open_url), "v.1.000.2")
 
     def test_endpoint_errors_are_explicit(self):
         for payload, status, content_type, message in (
             (b"not json", 200, "application/json", "invalid JSON"),
-            (b'{"version":"v.1.000.1","extra":1}', 200, "application/json", "invalid response shape"),
+            (b'{"version":"v.1.000.2","extra":1}', 200, "application/json", "invalid response shape"),
             (b'{"version":"1.0.0"}', 200, "application/json", "invalid version"),
-            (b'{"version":"v.1.000.1"}', 200, "text/html", "application/json"),
+            (b'{"version":"v.1.000.2"}', 200, "text/html", "application/json"),
             (b"", 503, "application/json", "HTTP 503"),
         ):
             with self.subTest(message=message), self.assertRaisesRegex(UpdateCheckError, message):
