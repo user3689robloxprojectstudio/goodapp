@@ -117,7 +117,7 @@ export function SphereExecutorPage() {
           <h2>Sphere updates</h2>
           <p>Follow the latest Sphere release and check for changes here.</p>
           <article>
-            <div className="sphere-update-heading"><h3>{sphereRelease.version}</h3><span>Current version</span></div>
+            <div className="sphere-update-heading"><h3>version":"v.1.00.003</h3><span>Current version</span></div>
             {sphereRelease.notes.length ? <ul>{sphereRelease.notes.map((note) => <li key={note}>{note}</li>)}</ul> : <p>No release notes have been provided for this version yet.</p>}
           </article>
         </section>
