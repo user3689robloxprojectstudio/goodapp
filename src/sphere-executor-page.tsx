@@ -57,7 +57,7 @@ export function SphereExecutorPage() {
           <div className="sphere-copy">
             <div className="sphere-kicker"><span><Sparkles size={15} /></span> A NEW WAY TO EXECUTE <i /> BY SCRIPTSFOREXE</div>
             <h1 id="sphere-title">Meet <span>Sphere.</span></h1>
-            <p className="sphere-coming">Current version version":"v.1.00.003.</span></p>
+<p className="sphere-coming">Current version: <span>v.1.00.003</span></p>
             <p className="sphere-description">Our own executor, with a Python interface powered by <strong>WeAreDevsAPI</strong>, built around a simple idea: make the tools you use feel as good as the things you create.</p>
             <div className="sphere-actions" id="sphere-download">
               {downloadAvailable ? <a className="sphere-primary" href={sphereRelease.downloadUrl} download="Sphere.exe" aria-describedby="sphere-download-status sphere-download-warning" onClick={confirmDownload}><Download size={18} /> Download latest release <ArrowRight size={17} /></a> : <button className="sphere-primary" type="button" disabled aria-describedby="sphere-download-status sphere-download-warning"><Download size={18} /> Download latest release <ArrowRight size={17} /></button>}
