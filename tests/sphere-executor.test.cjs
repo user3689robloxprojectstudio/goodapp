@@ -45,6 +45,7 @@ test('Sphere renders an accessible release page using its own icon, screenshots,
   assert.equal(heading.props.id, 'sphere-title')
   assert.equal(text(heading), 'Meet  Sphere.')
   assert.match(text(page), /Current version\s+v\.1\.00\.004/)
+  assert.equal(text(elements(page, 'h3')[0]), 'v.1.00.004')
   assert.match(text(page), /Python-based main interface/)
   assert.match(text(page), /WeAreDevsAPI/)
   assert.match(text(page), /Download not available yet/)
@@ -157,6 +158,7 @@ test('Sphere enables the bundled download by default and hides the link when exp
   const availablePage = SphereExecutorPage()
   assert.equal(elements(availablePage, 'a').some((link) => link.props.href === release.downloadUrl), true)
   assert.match(text(availablePage), /Latest release available for Windows/)
+  assert.equal(text(elements(availablePage, 'h3')[0]), release.version)
   const disabled = load('sphere-executor-page.tsx', {
     ...pageMocks,
     './sphere-release': { sphereRelease: { ...release, downloadAvailable: false } },
