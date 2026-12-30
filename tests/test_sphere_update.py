@@ -38,7 +38,10 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(compare_versions("v.1.999.99", "v.2.0.0"), -1)
         self.assertEqual(compare_versions("v.1.000.10", "v.1.000.2"), 1)
         self.assertEqual(compare_versions("v.1.000.2", "v.1.000.1"), 1)
+        self.assertEqual(compare_versions("v.1.00.004", "v.1.000.2"), 1)
+        self.assertEqual(compare_versions("v.1.00.004", "v.1.0.4"), 0)
         self.assertEqual(parse_version("v.1.000.1"), (1, 0, 1))
+        self.assertEqual(parse_version("v.1.00.004"), (1, 0, 4))
 
     def test_invalid_versions_are_rejected(self):
         for version in ("1.0.0", "v.1.0", "v.1.0.1.2", "v.1.a.1", "v.1.0.1\n", None):
@@ -47,7 +50,7 @@ class VersionTests(unittest.TestCase):
 
     def test_endpoint_shape_and_request(self):
         payload = (ROOT / "public/executor/version.json").read_bytes()
-        self.assertEqual(json.loads(payload), {"version": "v.1.000.2"})
+        self.assertEqual(json.loads(payload), {"version": "v.1.00.004"})
 
         def open_url(req, timeout):
             self.assertEqual(req.full_url, VERSION_URL)
@@ -55,14 +58,14 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(timeout, 10)
             return Response(payload)
 
-        self.assertEqual(fetch_latest_version(open_url), "v.1.000.2")
+        self.assertEqual(fetch_latest_version(open_url), "v.1.00.004")
 
     def test_endpoint_errors_are_explicit(self):
         for payload, status, content_type, message in (
             (b"not json", 200, "application/json", "invalid JSON"),
-            (b'{"version":"v.1.000.2","extra":1}', 200, "application/json", "invalid response shape"),
+            (b'{"version":"v.1.00.004","extra":1}', 200, "application/json", "invalid response shape"),
             (b'{"version":"1.0.0"}', 200, "application/json", "invalid version"),
-            (b'{"version":"v.1.000.2"}', 200, "text/html", "application/json"),
+            (b'{"version":"v.1.00.004"}', 200, "text/html", "application/json"),
             (b"", 503, "application/json", "HTTP 503"),
         ):
             with self.subTest(message=message), self.assertRaisesRegex(UpdateCheckError, message):
@@ -83,10 +86,14 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(notices, ["Update on the website"])
         self.assertEqual(opened, [OFFICIAL_WEBSITE])
         self.assertEqual(errors, [])
+        self.assertTrue(check("v.1.000.2", "v.1.00.004"))
+        self.assertFalse(check("v.1.00.004", "v.1.00.004"))
+        self.assertEqual(len(notices), 2)
+        self.assertEqual(len(opened), 2)
         self.assertFalse(check("v.1.000.1", "v.1.0.1"))
         self.assertFalse(check("v.2.0.0", "v.1.999.99"))
-        self.assertEqual(len(notices), 1)
-        self.assertEqual(len(opened), 1)
+        self.assertEqual(len(notices), 2)
+        self.assertEqual(len(opened), 2)
 
     def test_failures_never_claim_up_to_date_or_open_a_page(self):
         notices, errors, opened = [], [], []
