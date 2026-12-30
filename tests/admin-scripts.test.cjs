@@ -70,7 +70,7 @@ async function adminPage(scripts) {
 test('admin scripts show Public or Private independently from moderation status', async () => {
   const scripts = [
     ['public', 'active', 'public'],
-    ['private', 'active', 'private'],
+    ['private /script?', 'active', 'private'],
     ['hidden-public', 'banned', 'public'],
     ['hidden-private', 'banned', 'private'],
   ].map(([id, moderation_status, visibility]) => ({
@@ -91,5 +91,13 @@ test('admin scripts show Public or Private independently from moderation status'
     assert.match(text(elements(row, 'small')[0]), /Game · 12 views/)
     assert.doesNotMatch(text(row), /Public status/)
     assert.ok(elements(row, 'button').some((button) => text(button) === (script.moderation_status === 'banned' ? 'Restore' : 'Hide')))
+    const link = elements(row, 'a').find((anchor) => anchor.props.className === 'page-secondary-link')
+    if (script.visibility === 'private') {
+      assert.equal(link.props.href, `/script?id=${encodeURIComponent(script.id)}`)
+      assert.equal(link.props['aria-label'], `View private script: ${script.title}`)
+      assert.equal(text(link), 'View script ')
+    } else {
+      assert.equal(link, undefined)
+    }
   }
 })
