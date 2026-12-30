@@ -31,21 +31,6 @@ a { color: inherit; text-decoration: none; }
   padding: 0 max(calc((100vw - 1300px) / 2), 5.2vw); gap: 42px;
   background: rgba(9, 9, 11, .9); border-bottom: 1px solid #ffffff0b; backdrop-filter: blur(18px);
 }
-.topbar::after, .standalone-header::after {
-  content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: -11px; height: 13px; pointer-events: none;
-  background: radial-gradient(ellipse 3px 4px at 9px 6px, #ff777b 95%, transparent) 0 0 / 72px 13px repeat-x,
-    radial-gradient(ellipse 3px 4px at 27px 6px, #85e5b3 95%, transparent) 0 0 / 72px 13px repeat-x,
-    radial-gradient(ellipse 3px 4px at 45px 6px, #ffe08d 95%, transparent) 0 0 / 72px 13px repeat-x,
-    radial-gradient(ellipse 3px 4px at 63px 6px, #c6b6ff 95%, transparent) 0 0 / 72px 13px repeat-x,
-    linear-gradient(#647668, #647668) 0 1px / 100% 1px no-repeat;
-  filter: drop-shadow(0 1px 4px #f4c77899);
-}
-.topbar .brand-mark, .standalone-header .brand-mark { position: relative; }
-.topbar .brand-mark::after, .standalone-header .brand-mark::after {
-  content: ""; position: absolute; z-index: 1; width: 43px; height: 33px; top: -20px; left: -9px;
-  background: url("/assets/santa-hat.svg") center / contain no-repeat;
-  transform: rotate(-15deg); pointer-events: none;
-}
 .brand { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
 .brand-mark { width: 30px; height: 30px; border: 1px solid #a68aff42; background: #a68aff14; border-radius: 9px; display: grid; place-items: center; color: #ad97ff; }
 .brand-icon-image { width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: cover; filter: brightness(0) invert(1); }
@@ -89,7 +74,6 @@ a { color: inherit; text-decoration: none; }
 .hero { position: relative; overflow: hidden; min-height: 0; border-bottom: 1px solid #ffffff0a; background: radial-gradient(ellipse at 50% 25%, #171121 0%, #0c0b10 48%, #09090b 82%); }
 .hero-inner { width: min(1110px, 89.5%); margin: 0 auto; position: relative; z-index: 2; display: block; min-height: 0; padding: 47px 0 39px; }
 .hero-copy { position: relative; z-index: 2; width: min(820px, 100%); margin: 0 auto; padding: 0; text-align: center; }
-.holiday-greeting { width: fit-content; display: flex; align-items: center; gap: 8px; margin: 0 auto 15px; padding: 7px 12px; border: 1px solid #d9909340; border-radius: 20px; background: #6b292b38; color: #f1d9d7; font-size: 10px; font-weight: 600; }
 .hero-copy .eyebrow { justify-content: center; }
 .eyebrow, .section-kicker { display: flex; align-items: center; gap: 8px; color: #a29da9; font-size: 9px; font-weight: 700; letter-spacing: 1.15px; }
 .eyebrow-dot, .section-kicker span { width: 6px; height: 6px; border-radius: 50%; background: #ad91ff; box-shadow: 0 0 11px #a887ffb0; }

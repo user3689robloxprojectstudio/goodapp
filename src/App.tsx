@@ -442,7 +442,6 @@ function HomePage({ explore = false }: { explore?: boolean }) {
           <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
           <div className="hero-inner">
             <div className="hero-copy">
-              <div className="holiday-greeting">Merry Christmas from our community</div>
               <div className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY SCRIPT LIBRARY</div>
               <h1 aria-label="Roblox scripts, made by creators.">Roblox scripts,<br /><HeroTypingText /></h1>
               <p className="hero-description">{communityStats

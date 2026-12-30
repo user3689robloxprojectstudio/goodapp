@@ -37,6 +37,25 @@ function elements(element, type) {
   return [...(element.type === type ? [element] : []), ...elements(element.props?.children, type)]
 }
 
+function home(pathname) {
+  const context = {
+    exports: {},
+    window: { location: { pathname, search: '' } },
+    URLSearchParams,
+    require: (name) => {
+      if (name === 'react') return { useEffect() {}, useMemo: (callback) => callback(), useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}] }
+      if (name === 'react/jsx-runtime') return require(name)
+      if (name === './hero-typing') return typing()
+      if (name === './supabase') return { supabase: null, isSupabaseConfigured: false }
+      if (name === './pages') return { useIsAdmin: () => false }
+      return new Proxy({}, { get: (_, key) => key })
+    },
+  }
+  vm.runInNewContext(load('App.tsx'), context)
+  const page = context.exports.default()
+  return page.type(page.props)
+}
+
 test('hero typing erases each phrase and cycles through different phrases', () => {
   const { advanceHeroTyping, heroPhrases, initialHeroTyping } = typing()
   assert.equal(heroPhrases[0], 'made by creators.')
@@ -63,6 +82,20 @@ test('hero typing erases each phrase and cycles through different phrases', () =
 test('hero reserves room for the longest phrase', () => {
   const { heroPhrases, heroTypingPlaceholder } = typing()
   assert.equal(heroTypingPlaceholder.length, Math.max(...heroPhrases.map((phrase) => phrase.length)))
+})
+
+test('home and explore keep the normal hero without Christmas decorations', () => {
+  for (const pathname of ['/', '/explore']) {
+    const page = home(pathname)
+    const hero = elements(page, 'section').find((section) => section.props.className === 'hero')
+    assert.ok(hero)
+    assert.ok(elements(hero, 'h1').some((heading) => heading.props['aria-label'] === 'Roblox scripts, made by creators.'))
+    assert.ok(elements(hero, 'form').some((form) => form.props.className.includes('hero-search')))
+    assert.equal(elements(hero, 'div').some((element) => element.props.className === 'holiday-greeting'), false)
+  }
+  const styles = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')
+  assert.doesNotMatch(styles, /holiday-greeting|santa-hat|\.topbar::after|\.standalone-header::after/)
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'public', 'assets', 'santa-hat.svg')), false)
 })
 
 test('404 renders only the error and home/back actions without site chrome', () => {
