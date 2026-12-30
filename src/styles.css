@@ -1009,6 +1009,8 @@ a { color: inherit; text-decoration: none; }
 .admin-report-row b, .admin-table-row b { color: #ded9e5; font-size: 12px; }
 .admin-report-row p { margin: 5px 0; color: #aaa5b1; font-size: 11px; line-height: 1.5; }
 .admin-report-row small, .admin-table-row small { display: block; margin-top: 5px; color: #807c88; font-size: 10px; }
+.admin-script-visibility { color: #c7b9ee; font-weight: 600; }
+.admin-script-hidden { color: #efb6ba; font-weight: 600; }
 .admin-row-actions { display: flex; align-items: center; gap: 7px; }
 .role-chip { padding: 5px 8px; border: 1px solid #37343d; border-radius: 20px; color: #aaa5b1; font-size: 10px; text-transform: capitalize; }
 .role-chip.admin-role { border-color: #a68aff55; color: #cab7ff; }
