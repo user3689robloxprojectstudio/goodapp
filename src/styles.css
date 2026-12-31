@@ -741,6 +741,81 @@ a { color: inherit; text-decoration: none; }
   .hero-game-wall { transform: rotate(-8deg) scale(1.08); }
   .hero::after { display: none; }
 }
+
+.new-year-celebration { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 12px; margin: 15px 0 -7px; }
+.new-year-greeting { display: inline-flex; align-items: center; gap: 5px; color: #f6d89b; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.new-year-greeting svg { color: #f9ce75; }
+.new-year-greeting strong { color: #ffe6a4; }
+.new-year-motion { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 3px 7px; border: 1px solid #a68aff45; border-radius: 6px; background: #14121de6; color: #d4c6ff; font-size: 10px; white-space: nowrap; }
+.new-year-motion:hover { border-color: #b89bff; color: #fff; }
+.new-year-fireworks { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.new-year-burst { position: absolute; width: 0; height: 0; --radius: 76px; --delay: 0s; --firework-color: #b99aff; }
+.burst-gold { --firework-color: #ffd177; }
+.burst-cyan { --firework-color: #70e8ed; }
+.burst-pink { --firework-color: #ff88b9; }
+.new-year-burst-1 { top: 18%; left: 8%; --delay: -1.1s; }
+.new-year-burst-2 { top: 62%; left: 17%; --radius: 62px; --delay: -2.5s; }
+.new-year-burst-3 { top: 86%; left: 6%; --radius: 46px; --delay: -.4s; }
+.new-year-burst-4 { top: 21%; right: 9%; --delay: -2.1s; }
+.new-year-burst-5 { top: 68%; right: 17%; --radius: 64px; --delay: -.6s; }
+.new-year-burst-6 { top: 89%; right: 5%; --radius: 44px; --delay: -2.8s; }
+.new-year-ray { position: absolute; top: 0; left: 0; width: var(--radius); height: 2px; transform: rotate(var(--ray)) scale(.2); transform-origin: 0 50%; opacity: 0; animation: new-year-ray 4s ease-out var(--delay) infinite; }
+.new-year-ray::after { position: absolute; top: 0; right: 0; width: 18px; height: 2px; border-radius: 50%; background: linear-gradient(90deg, transparent, var(--firework-color)); box-shadow: 0 0 7px var(--firework-color); content: ""; }
+.new-year-ray::before { position: absolute; top: 0; right: 28px; width: 3px; height: 3px; border-radius: 50%; background: var(--firework-color); box-shadow: 0 0 5px var(--firework-color); content: ""; }
+.new-year-ray:nth-child(1) { --ray: 0deg; }
+.new-year-ray:nth-child(2) { --ray: 30deg; }
+.new-year-ray:nth-child(3) { --ray: 60deg; }
+.new-year-ray:nth-child(4) { --ray: 90deg; }
+.new-year-ray:nth-child(5) { --ray: 120deg; }
+.new-year-ray:nth-child(6) { --ray: 150deg; }
+.new-year-ray:nth-child(7) { --ray: 180deg; }
+.new-year-ray:nth-child(8) { --ray: 210deg; }
+.new-year-ray:nth-child(9) { --ray: 240deg; }
+.new-year-ray:nth-child(10) { --ray: 270deg; }
+.new-year-ray:nth-child(11) { --ray: 300deg; }
+.new-year-ray:nth-child(12) { --ray: 330deg; }
+.new-year-ray:nth-child(2n) { width: calc(var(--radius) * .78); }
+.new-year-ray:nth-child(3n)::after { width: 12px; }
+.new-year-burst::after { position: absolute; top: -2px; left: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff4e3; box-shadow: 0 0 12px 3px var(--firework-color); opacity: 0; animation: new-year-flash 4s ease-out var(--delay) infinite; content: ""; }
+.new-year-fireworks.is-paused .new-year-ray, .new-year-fireworks.is-paused .new-year-burst::after { animation-play-state: paused; }
+@keyframes new-year-ray {
+  0% { opacity: 0; transform: rotate(var(--ray)) scale(.15); }
+  12% { opacity: .95; }
+  34% { opacity: .8; }
+  58% { opacity: 0; transform: rotate(var(--ray)) scale(1.2); }
+  100% { opacity: 0; transform: rotate(var(--ray)) scale(1.2); }
+}
+@keyframes new-year-flash {
+  0%, 45%, 100% { opacity: 0; }
+  10% { opacity: .9; }
+}
+@media (max-width: 760px) {
+  .new-year-burst-1 { left: 3%; }
+  .new-year-burst-2 { left: 8%; }
+  .new-year-burst-3 { left: 2%; }
+  .new-year-burst-4 { right: 3%; }
+  .new-year-burst-5 { right: 8%; }
+  .new-year-burst-6 { right: 2%; }
+}
+@media (max-width: 520px) {
+  .new-year-celebration { margin-top: 12px; }
+  .new-year-greeting { font-size: 11px; }
+  .new-year-burst-1 { top: 13%; --radius: 42px; }
+  .new-year-burst-2 { top: 57%; left: 4%; --radius: 37px; }
+  .new-year-burst-3 { top: 87%; --radius: 33px; }
+  .new-year-burst-4 { top: 13%; --radius: 42px; }
+  .new-year-burst-5 { top: 62%; right: 4%; --radius: 37px; }
+  .new-year-burst-6 { top: 87%; --radius: 33px; }
+  .new-year-ray::after { width: 11px; }
+  .new-year-ray::before { right: 17px; }
+  .new-year-ray:nth-child(3n)::after { width: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-year-motion { display: none; }
+  .new-year-ray { opacity: .65; transform: rotate(var(--ray)) scale(.8); animation: none !important; }
+  .new-year-burst::after { opacity: .6; animation: none !important; }
+}
+
 @media (max-width: 520px) {
   .hero-inner { padding: 36px 0 25px; }
   .eyebrow { font-size: 9px; }

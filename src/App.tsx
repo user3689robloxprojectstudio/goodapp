@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Check, CircleAlert, ChevronDown, Code2,
-  Gamepad2, Heart, KeyRound, LogIn, Menu, Plus, Search, ShieldCheck,
+  Gamepad2, Heart, KeyRound, LogIn, Menu, Pause, Play, Plus, Search, ShieldCheck,
   Sparkles, TrendingUp, Upload, UserRound, X,
 } from 'lucide-react'
 import { AdminPage, CompletedPage, DashboardPage, InfoPage, LegalPage, LoginPage, ProfilePage, ResetPasswordPage, useIsAdmin } from './pages'
@@ -76,6 +76,7 @@ const featuredHeroGames: { name: string; icon: string }[] = [
 
 const cardAccents = ['lavender', 'blue', 'orange', 'green', 'pink', 'cyan', 'gold', 'violet']
 const cardGlyphs = ['◈', '⌘', '▤', '✳', '✦', '◎', '⬡', '♫']
+const newYearBursts = ['violet', 'gold', 'cyan', 'pink', 'gold', 'violet']
 
 function niceCount(value: number) {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value)
@@ -136,6 +137,7 @@ function HomePage({ explore = false }: { explore?: boolean }) {
   const [liked, setLiked] = useState<string[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [fireworksPaused, setFireworksPaused] = useState(false)
   const [authCaptchaToken, setAuthCaptchaToken] = useState<string | null>(null)
   const [authCaptchaKey, setAuthCaptchaKey] = useState(0)
   const [authBusy, setAuthBusy] = useState(false)
@@ -439,10 +441,22 @@ function HomePage({ explore = false }: { explore?: boolean }) {
               </div>
             ))}
           </div>}
+          <div className={`new-year-fireworks${fireworksPaused ? ' is-paused' : ''}`} aria-hidden="true">
+            {newYearBursts.map((color, index) => <div className={`new-year-burst new-year-burst-${index + 1} burst-${color}`} key={color + index}>
+              {Array.from({ length: 12 }, (_, ray) => <i className="new-year-ray" key={ray} />)}
+            </div>)}
+          </div>
           <div className="hero-orb orb-one" /><div className="hero-orb orb-two" />
           <div className="hero-inner">
             <div className="hero-copy">
               <div className="eyebrow"><span className="eyebrow-dot" /> COMMUNITY SCRIPT LIBRARY</div>
+              <div className="new-year-celebration">
+                <span className="new-year-greeting"><Sparkles size={15} aria-hidden="true" /> Happy New Year <strong>2027!</strong></span>
+                <button className="new-year-motion" type="button" onClick={() => setFireworksPaused(!fireworksPaused)}>
+                  {fireworksPaused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
+                  {fireworksPaused ? 'Play fireworks' : 'Pause fireworks'}
+                </button>
+              </div>
               <h1 aria-label="Roblox scripts, made by creators.">Roblox scripts,<br /><HeroTypingText /></h1>
               <p className="hero-description">{communityStats
                 ? `Explore ${communityStats.scripts.toLocaleString()} public scripts shared by the community, with ${communityStats.weeklyScripts.toLocaleString()} added this week.`
