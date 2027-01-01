@@ -1430,6 +1430,8 @@ type AdminScript = { id: string; title: string; game_name: string; views: number
 type AdminReport = { id: string; reason: string; status: string; created_at: string; script_id: string | null; comment_id: string | null; reporter_id: string }
 type AdminUser = { id: string; username: string; role: string; verified: boolean; is_banned: boolean; ban_reason: string | null; posting_locked: boolean; posting_lock_reason: string | null; avatar_url: string | null; banner_url: string | null; created_at: string }
 
+const scriptRemovalNote = 'Hi! Thanks for sharing your script with the community. It was removed from the library. If it wasn’t working as expected, you’re welcome to update it and submit it again when it’s ready. If you have any questions, please feel free to reach out. Thanks for understanding!'
+
 export function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [authorized, setAuthorized] = useState(false)
@@ -1446,6 +1448,12 @@ export function AdminPage() {
   const [sendingEmail, setSendingEmail] = useState(false)
   const [emailStatus, setEmailStatus] = useState('')
   const [emailError, setEmailError] = useState(false)
+  const [noteUsername, setNoteUsername] = useState('')
+  const [noteTitle, setNoteTitle] = useState('')
+  const [noteText, setNoteText] = useState(scriptRemovalNote)
+  const [sendingNote, setSendingNote] = useState(false)
+  const [noteStatus, setNoteStatus] = useState('')
+  const [noteError, setNoteError] = useState(false)
 
   const loadDashboard = async () => {
     if (!supabase) return
@@ -1515,8 +1523,39 @@ export function AdminPage() {
   }
 
   const deleteScript = async (script: AdminScript) => {
-    if (!window.confirm(`Permanently delete "${script.title}"? This cannot be undone.`) || !supabase) return
-    await mutate(() => supabase!.from('scripts').delete().eq('id', script.id), 'Script deleted.')
+    if (!window.confirm(`Permanently delete "${script.title}" and send its creator a polite private note? This cannot be undone.`) || !supabase) return
+    await mutate(() => supabase!.rpc('admin_delete_script', { target_script_id: script.id }), 'Script deleted and a private note was sent to its creator.')
+  }
+
+  const sendScriptNote = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!supabase || sendingNote) return
+    const username = noteUsername.trim()
+    const title = noteTitle.trim()
+    const note = noteText.trim()
+    if (!username || note.length < 5 || note.length > 2000 || title.length > 100) {
+      setNoteError(true)
+      setNoteStatus('Enter a creator username, an optional script title up to 100 characters, and a note between 5 and 2000 characters.')
+      return
+    }
+    setSendingNote(true)
+    setNoteStatus('')
+    setNoteError(false)
+    const { error: sendError } = await supabase.rpc('admin_send_script_note', {
+      target_username: username,
+      script_title: title || null,
+      note,
+    })
+    setSendingNote(false)
+    if (sendError) {
+      setNoteError(true)
+      setNoteStatus(explainSupabaseError(sendError))
+      return
+    }
+    setNoteStatus(`A private script note was sent to ${username}.`)
+    setNoteUsername('')
+    setNoteTitle('')
+    setNoteText(scriptRemovalNote)
   }
 
   const setFeatured = async (script: AdminScript) => {
@@ -1645,6 +1684,15 @@ export function AdminPage() {
                   <section className="admin-section"><div className="admin-section-heading"><div><h2>Scripts</h2><p>Choose trending scripts, hide, or remove scripts and thumbnails.</p></div><Code2 size={19} /></div>
                     {scripts.map((script) => <article className="admin-table-row" key={script.id}><div><b>{script.title}</b><small>{script.game_name} · {Number(script.views).toLocaleString()} views · {new Date(script.created_at).toLocaleDateString()} · <span className="admin-script-visibility">{script.visibility === 'private' ? 'Private' : 'Public'}</span>{script.moderation_status === 'banned' && <> · <span className="admin-script-hidden">Hidden</span></>}</small></div><div className="admin-row-actions">{script.visibility === 'private' && <a className="page-secondary-link" href={`/script?id=${encodeURIComponent(script.id)}`} aria-label={`View private script: ${script.title}`}>View script <ArrowRight size={14} /></a>}<button className="page-secondary-button" onClick={() => setFeatured(script)}>{script.featured ? 'Remove trending' : 'Make trending'}</button><button className="page-secondary-button" onClick={() => setScriptModeration(script)}>{script.moderation_status === 'banned' ? 'Restore' : 'Hide'}</button>{script.thumbnail_url && <button className="page-secondary-button" onClick={() => removeScriptThumbnail(script)}>Remove thumbnail</button>}<button className="page-danger-button" onClick={() => deleteScript(script)}><X size={14} /> Delete</button></div></article>)}
                     {!scripts.length && <div className="admin-empty">No scripts have been published.</div>}
+                  </section>
+                  <section className="admin-section" id="script-note"><div className="admin-section-heading"><div><h2>Send a script note</h2><p>Send a private, polite note to a creator, even if you already deleted their script. It is not a warning.</p></div><Mail size={19} /></div>
+                    <form className="moderation-form" onSubmit={sendScriptNote}>
+                      <label>Creator username<input value={noteUsername} onChange={(event) => setNoteUsername(event.target.value)} required minLength={3} maxLength={24} placeholder="Exact username" /></label>
+                      <label>Script title <small>Optional, including scripts already deleted</small><input value={noteTitle} onChange={(event) => setNoteTitle(event.target.value)} maxLength={100} placeholder="Enter the script title" /></label>
+                      <label>Private note<textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} required minLength={5} maxLength={2000} /></label>
+                      <button className="page-primary-button" type="submit" disabled={sendingNote}><Mail size={15} /> {sendingNote ? 'Sending…' : 'Send private note'}</button>
+                    </form>
+                    {noteStatus && <div role={noteError ? 'alert' : 'status'}><Notice error={noteError}>{noteStatus}</Notice></div>}
                   </section>
                   <section className="admin-section">
                     <div className="admin-section-heading"><div><h2>Send an email</h2><p>Send a private email to one recently registered account.</p></div><Mail size={19} /></div>

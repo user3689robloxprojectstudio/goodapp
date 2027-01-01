@@ -32,6 +32,8 @@ If your project already had the earlier schema installed, run [`supabase/upgrade
 
 For an existing project, run [`supabase/upgrade-admin-moderation.sql`](./supabase/upgrade-admin-moderation.sql) in the SQL editor to install moderation fields, private positive messages, warning-removal requests, site lockdown controls, script visibility controls, and RLS protections. New projects get these from `supabase/schema.sql`.
 
+Run [`supabase/upgrade-script-creator-notes.sql`](./supabase/upgrade-script-creator-notes.sql) after the admin moderation upgrade to enable private script notes. Admins can use **Send a script note** on `/admin` to message a creator by exact username, even if the script was already deleted; the script title is optional. The note is shown privately when the creator next visits while signed in and is not a warning. Deleting a script from the admin dashboard also sends a default polite note and removes the script in the same transaction. Creators deleting their own scripts do not receive a note.
+
 For an existing project, run [`supabase/upgrade-ban-content-removal.sql`](./supabase/upgrade-ban-content-removal.sql) in the SQL editor to make account bans permanently remove the banned user’s scripts, comments, and likes/dislikes. Saved favorites remain unless their saved script is deleted.
 
 For an existing project, run [`supabase/upgrade-script-discovery.sql`](./supabase/upgrade-script-discovery.sql) to add Roblox game metadata, key-system status, free/paid key labels, and secure script-view counting. Uploads default to “No key”; enable the key-system checkbox to choose free or paid. Admins can promote and demote other users in the dashboard and mark scripts as trending. The paid key label is informational and does not process payments.

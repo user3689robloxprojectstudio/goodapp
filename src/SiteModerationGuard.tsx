@@ -6,7 +6,7 @@ import { explainSupabaseError, supabase } from './supabase'
 import { showCookieSettings } from './cookie-consent'
 
 type PendingWarning = { id: string; reason: string; created_at: string }
-type PendingGoodMessage = { id: string; message: string; created_at: string }
+type PendingGoodMessage = { id: string; message: string; kind: 'encouragement' | 'script_note'; script_title: string | null; created_at: string }
 const BAN_REASON_STORAGE_KEY = 'scriptsforexe.ban-reason'
 
 function GlobalAnnouncement({ message, error }: { message: string; error: string }) {
@@ -118,7 +118,7 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
         .is('acknowledged_at', null)
         .order('created_at', { ascending: true }),
         client.from('user_good_messages')
-          .select('id,message,created_at')
+          .select('id,message,kind,script_title,created_at')
           .eq('user_id', userId)
           .is('acknowledged_at', null)
           .order('created_at', { ascending: true }),
@@ -285,7 +285,8 @@ export default function SiteModerationGuard({ children }: { children: ReactNode 
         <div className="site-warning-backdrop">
           <section className="site-warning-dialog site-good-message-dialog" role="alertdialog" aria-modal="true" aria-labelledby="good-message-title">
             <span className="site-warning-kicker"><Heart size={14} /> A NOTE FROM THE TEAM</span>
-            <h2 id="good-message-title">We appreciate you</h2>
+            <h2 id="good-message-title">{goodMessages[0].kind === 'script_note' ? 'A note about your script' : 'We appreciate you'}</h2>
+            {goodMessages[0].kind === 'script_note' && goodMessages[0].script_title && <p className="site-script-note-title">Script: {goodMessages[0].script_title}</p>}
             <p className="site-warning-reason">{goodMessages[0].message}</p>
             <time>{new Date(goodMessages[0].created_at).toLocaleString()}</time>
             {warningError && <p className="page-notice page-notice-error">{warningError}</p>}
