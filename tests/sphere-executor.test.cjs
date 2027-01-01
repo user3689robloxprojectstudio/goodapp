@@ -36,8 +36,8 @@ const pageMocks = {
   './sphere-release': { sphereRelease: { version: 'v.1.00.004', downloadUrl: '', downloadAvailable: false, notes: [] } },
 }
 
-test('Sphere renders an accessible release page using its own icon, screenshots, and Python/API details', () => {
-  const { SphereExecutorPage } = load('sphere-executor-page.tsx', pageMocks)
+test('Sphere renders an accessible release page using its own icon, gallery, and Python/API details', () => {
+  const { SphereExecutorPage, SphereImageGallery } = load('sphere-executor-page.tsx', pageMocks)
   const page = SphereExecutorPage()
   assert.equal(page.type, 'page-frame')
   assert.equal(page.props.current, 'sphere')
@@ -51,16 +51,8 @@ test('Sphere renders an accessible release page using its own icon, screenshots,
   assert.match(text(page), /Download not available yet/)
   assert.match(text(page), /not a live session/)
   const images = elements(page, 'img')
-  assert.deepEqual(images.map((image) => image.props.src), ['/assets/sphere%20executor%20icon.png', '/exeimages/1image.png', '/exeimages/2img.png'])
-  assert.ok(images.slice(1).every((image) => image.props.alt && image.props.loading === 'lazy' && image.props.width > 0 && image.props.height > 0))
-  assert.deepEqual(images.slice(1).map((image) => [Number(image.props.width), Number(image.props.height)]), [[1069, 746], [1070, 754]])
-  for (const image of images.slice(1)) {
-    const data = fs.readFileSync(path.join(root, 'public', image.props.src))
-    assert.equal(data.readUInt32BE(16), Number(image.props.width))
-    assert.equal(data.readUInt32BE(20), Number(image.props.height))
-  }
-  assert.match(images[1].props.alt, /shortcuts, recent update, and client details/)
-  assert.deepEqual(elements(page, 'figcaption').map(text), ['01 / Home', '02 / Script editor'])
+  assert.deepEqual(images.map((image) => image.props.src), ['/assets/sphere%20executor%20icon.png'])
+  assert.equal(elements(page, SphereImageGallery).length, 1)
   assert.equal(fs.existsSync(path.join(root, 'public', 'assets', 'sphere executor icon.png')), true)
   const downloadButton = elements(page, 'button').find((button) => text(button).includes('Download latest release'))
   assert.equal(downloadButton.props.disabled, true)
@@ -78,6 +70,166 @@ test('Sphere renders an accessible release page using its own icon, screenshots,
   assert.equal(elements(page, 'section').find((section) => section.props.id === 'updates').props.hidden, true)
   assert.match(text(page), /No release notes have been provided for this version yet/)
   assert.ok(elements(page, 'a').some((link) => link.props.href === '#faq' && text(link).includes('Is Sphere safe?')))
+})
+
+const galleryFiles = [
+  ['m1.png', 973, 636, 'Home / Light'],
+  ['m2.png', 986, 629, 'Home / Dark'],
+  ['m3.png', 988, 632, 'Clients'],
+  ['m4.png', 988, 626, 'Accounts'],
+  ['m5.png', 992, 640, 'Script hub'],
+]
+
+function galleryHarness() {
+  const state = []
+  const refs = []
+  let index = 0
+  let refIndex = 0
+  const { SphereImageGallery } = load('sphere-executor-page.tsx', {
+    ...pageMocks,
+    react: {
+      ...pageMocks.react,
+      useState: (initial) => {
+        const position = index++
+        if (!(position in state)) state[position] = initial
+        return [state[position], (next) => { state[position] = typeof next === 'function' ? next(state[position]) : next }]
+      },
+      useRef: (initial) => {
+        const position = refIndex++
+        if (!(position in refs)) refs[position] = { current: initial }
+        return refs[position]
+      },
+    },
+  })
+  return () => {
+    index = 0
+    refIndex = 0
+    return SphereImageGallery()
+  }
+}
+
+function galleryStage(gallery) {
+  return elements(gallery, 'div').find((element) => element.props.className === 'sphere-gallery-stage')
+}
+
+function galleryMain(gallery) {
+  return elements(gallery, 'figure').find((element) => element.props.className === 'sphere-gallery-main').props.children
+}
+
+function galleryButton(gallery, label) {
+  return elements(gallery, 'button').find((button) => button.props['aria-label'] === label)
+}
+
+function galleryThumbs(gallery) {
+  return elements(gallery, 'div').find((element) => element.props.className === 'sphere-gallery-thumbnails').props.children
+}
+
+test('the 3D gallery renders all supplied screenshots, their real sizes and accessible controls', () => {
+  const render = galleryHarness()
+  const gallery = render()
+  const stage = galleryStage(gallery)
+  const main = galleryMain(gallery)
+  assert.equal(stage.props.tabIndex, 0)
+  assert.equal(stage.props['aria-describedby'], 'sphere-gallery-help')
+  assert.equal(stage.props['aria-label'], 'Interactive 3D Sphere screenshots')
+  assert.equal(main.props.src, '/exeimages/m1.png')
+  assert.match(main.props.alt, /light mode/)
+  assert.equal(main.props.loading, 'lazy')
+  const thumbs = galleryThumbs(gallery)
+  assert.deepEqual(Array.from(thumbs, (button) => button.props['aria-label']), galleryFiles.map(([, , , title]) => `View ${title}`))
+  assert.deepEqual(Array.from(thumbs, (button) => button.props['aria-pressed']), [true, false, false, false, false])
+  for (const [index, [file, width, height]] of galleryFiles.entries()) {
+    const image = thumbs[index].props.children[0]
+    assert.equal(image.props.src, `/exeimages/${file}`)
+    assert.equal(image.props.width, width)
+    assert.equal(image.props.height, height)
+    assert.equal(image.props.alt, '')
+    const data = fs.readFileSync(path.join(root, 'public', 'exeimages', file))
+    assert.equal(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(data.readUInt32BE(16), width)
+    assert.equal(data.readUInt32BE(20), height)
+  }
+  assert.equal(galleryButton(gallery, 'Reset image angle').props.type, 'button')
+  assert.match(text(gallery), /Drag to tilt/)
+  assert.match(text(gallery), /Page Up \/ Page Down/)
+  const live = elements(gallery, 'p').find((item) => item.props['aria-live'] === 'polite')
+  assert.equal(live.props['aria-atomic'], 'true')
+  assert.match(text(live), /Home \/ Light 01\s+\/\s+05/)
+})
+
+test('the gallery switches screenshots, wraps around, and resets the angle after selection', () => {
+  const render = galleryHarness()
+  let gallery = render()
+  galleryButton(gallery, 'Previous screenshot').props.onClick()
+  gallery = render()
+  assert.equal(galleryMain(gallery).props.src, '/exeimages/m5.png')
+  assert.equal(galleryThumbs(gallery)[4].props['aria-pressed'], true)
+  galleryButton(gallery, 'Next screenshot').props.onClick()
+  gallery = render()
+  assert.equal(galleryMain(gallery).props.src, '/exeimages/m1.png')
+  galleryThumbs(gallery)[2].props.onClick()
+  gallery = render()
+  assert.equal(galleryMain(gallery).props.src, '/exeimages/m3.png')
+  assert.match(galleryMain(gallery).props.alt, /attached Roblox client/)
+  assert.equal(galleryThumbs(gallery)[2].props['aria-pressed'], true)
+  const stage = galleryStage(gallery)
+  const prevented = []
+  const key = (key) => stage.props.onKeyDown({ key, preventDefault: () => prevented.push(key) })
+  key('ArrowRight')
+  gallery = render()
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '3deg')
+  key('ArrowUp')
+  gallery = render()
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-x'], '3deg')
+  key('PageDown')
+  gallery = render()
+  assert.equal(galleryMain(gallery).props.src, '/exeimages/m4.png')
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-x'], '0deg')
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '0deg')
+  assert.deepEqual(prevented, ['ArrowRight', 'ArrowUp', 'PageDown'])
+})
+
+test('the gallery responds to pointer and keyboard tilting with bounds, cancellation, and reset', () => {
+  const render = galleryHarness()
+  let gallery = render()
+  let stage = galleryStage(gallery)
+  const pointer = { isPrimary: true, button: 0, pointerId: 3, clientX: 20, clientY: 30, currentTarget: { focus: () => {}, setPointerCapture: (id) => { assert.equal(id, 3) }, hasPointerCapture: () => true, releasePointerCapture: (id) => { assert.equal(id, 3) } } }
+  stage.props.onPointerDown({ ...pointer, button: 2 })
+  assert.equal(galleryStage(render()).props['data-dragging'], false)
+  stage.props.onPointerDown(pointer)
+  gallery = render()
+  assert.equal(galleryStage(gallery).props['data-dragging'], true)
+  stage.props.onPointerMove({ ...pointer, pointerId: 4, clientX: 1000, clientY: -1000 })
+  assert.equal(galleryStage(render()).props.style['--sphere-tilt-x'], '0deg')
+  stage.props.onPointerMove({ ...pointer, clientX: 200, clientY: -100 })
+  gallery = render()
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '18deg')
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-x'], '18deg')
+  stage.props.onPointerUp(pointer)
+  gallery = render()
+  assert.equal(galleryStage(gallery).props['data-dragging'], false)
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '18deg')
+  galleryButton(gallery, 'Reset image angle').props.onClick()
+  gallery = render()
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '0deg')
+  stage = galleryStage(gallery)
+  stage.props.onPointerDown(pointer)
+  stage.props.onPointerMove({ ...pointer, clientX: -200, clientY: 200 })
+  stage.props.onPointerCancel(pointer)
+  gallery = render()
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '-18deg')
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-x'], '-18deg')
+  assert.equal(galleryStage(gallery).props['data-dragging'], false)
+  stage = galleryStage(gallery)
+  stage.props.onKeyDown({ key: 'Escape', preventDefault: () => {} })
+  gallery = render()
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-x'], '0deg')
+  assert.equal(galleryStage(gallery).props.style['--sphere-tilt-y'], '0deg')
+  stage = galleryStage(gallery)
+  stage.props.onKeyDown({ key: 'ArrowDown', preventDefault: () => {} })
+  assert.equal(galleryStage(render()).props.style['--sphere-tilt-x'], '-3deg')
+  stage.props.onKeyDown({ key: 'Home', preventDefault: () => {} })
+  assert.equal(galleryStage(render()).props.style['--sphere-tilt-x'], '0deg')
 })
 
 test('the existing executor route shows Sphere without an ID and WEAO details with an ID', () => {
@@ -275,7 +427,7 @@ test('Vite serves the version endpoint as public, cacheable JSON, the executable
     assert.equal(download.headers.get('content-type'), 'application/octet-stream')
     assert.equal(download.headers.get('content-disposition'), 'attachment; filename="Sphere.exe"')
     assert.equal(Number(download.headers.get('content-length')), fs.statSync(path.join(root, 'public', 'executor', 'Sphere.exe')).size)
-    for (const [name, width, height] of [['1image.png', 1069, 746], ['2img.png', 1070, 754]]) {
+    for (const [name, width, height] of galleryFiles) {
       const image = await fetch(`http://127.0.0.1:${address.port}/exeimages/${name}`)
       assert.equal(image.status, 200)
       assert.match(image.headers.get('content-type'), /^image\/png(?:;|$)/)

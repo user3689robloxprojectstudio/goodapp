@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, Code2, Download, ExternalLink, Orbit, Sparkles, Terminal, Zap } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Code2, Download, ExternalLink, Move, Orbit, RotateCcw, Sparkles, Terminal, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { PageFrame } from './pages'
 import { sphereRelease } from './sphere-release'
 
@@ -23,6 +23,97 @@ const stars = [
   [67, 77, 3], [76, 19, 2], [88, 64, 3], [93, 33, 2], [12, 42, 2],
   [34, 34, 2], [62, 54, 2], [82, 87, 2], [47, 61, 2], [72, 45, 2],
 ]
+
+const galleryImages = [
+  { file: 'm1.png', width: 973, height: 636, title: 'Home / Light', alt: 'Sphere home screen in light mode with welcome information, client details, and recent updates' },
+  { file: 'm2.png', width: 986, height: 629, title: 'Home / Dark', alt: 'Sphere home screen in dark mode with the same welcome information and an underwater theme' },
+  { file: 'm3.png', width: 988, height: 632, title: 'Clients', alt: 'Sphere Clients page showing an attached Roblox client and recent games' },
+  { file: 'm4.png', width: 988, height: 626, title: 'Accounts', alt: 'Sphere Accounts page showing an account and options to add, open, or remove accounts' },
+  { file: 'm5.png', width: 992, height: 640, title: 'Script hub', alt: 'Sphere Script hub showing search, game filters, and a list of scripts to save or open' },
+]
+
+type GalleryTilt = { x: number; y: number }
+type GalleryDrag = { id: number; x: number; y: number; tilt: GalleryTilt }
+const galleryTilt = { x: 0, y: 0 }
+const clampTilt = (value: number) => Math.max(-18, Math.min(18, value))
+
+export function SphereImageGallery() {
+  const [selected, setSelected] = useState(0)
+  const [tilt, setTilt] = useState<GalleryTilt>(galleryTilt)
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<GalleryDrag | null>(null)
+  const image = galleryImages[selected]
+  const previous = galleryImages[(selected + galleryImages.length - 1) % galleryImages.length]
+  const next = galleryImages[(selected + 1) % galleryImages.length]
+
+  const selectImage = (index: number) => {
+    setSelected((index + galleryImages.length) % galleryImages.length)
+    setTilt(galleryTilt)
+  }
+
+  const startDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !event.isPrimary || drag.current) return
+    event.currentTarget.focus()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, tilt }
+    setDragging(true)
+  }
+
+  const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current
+    if (!start || start.id !== event.pointerId) return
+    setTilt({
+      x: clampTilt(start.tilt.x - (event.clientY - start.y) * .18),
+      y: clampTilt(start.tilt.y + (event.clientX - start.x) * .18),
+    })
+  }
+
+  const stopDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id !== event.pointerId) return
+    drag.current = null
+    setDragging(false)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const handleGalleryKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Home' || event.key === 'Escape') {
+      event.preventDefault()
+      setTilt(galleryTilt)
+    } else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault()
+      setTilt((current) => ({
+        x: clampTilt(current.x + (event.key === 'ArrowUp' ? 3 : event.key === 'ArrowDown' ? -3 : 0)),
+        y: clampTilt(current.y + (event.key === 'ArrowLeft' ? -3 : event.key === 'ArrowRight' ? 3 : 0)),
+      }))
+    } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+      event.preventDefault()
+      selectImage(selected + (event.key === 'PageDown' ? 1 : -1))
+    }
+  }
+
+  return (
+    <div className="sphere-gallery">
+      <div className="sphere-gallery-stage" tabIndex={0} role="group" aria-label="Interactive 3D Sphere screenshots" aria-describedby="sphere-gallery-help" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag} onKeyDown={handleGalleryKey} style={{ '--sphere-tilt-x': `${tilt.x}deg`, '--sphere-tilt-y': `${tilt.y}deg` } as CSSProperties} data-dragging={dragging}>
+        <div className="sphere-gallery-grid" aria-hidden="true" />
+        <div className="sphere-gallery-scene">
+          <div className="sphere-gallery-side sphere-gallery-side-previous" aria-hidden="true"><img src={`/exeimages/${previous.file}`} alt="" width={previous.width} height={previous.height} loading="lazy" draggable={false} /></div>
+          <div className="sphere-gallery-side sphere-gallery-side-next" aria-hidden="true"><img src={`/exeimages/${next.file}`} alt="" width={next.width} height={next.height} loading="lazy" draggable={false} /></div>
+          <figure className="sphere-gallery-main"><img src={`/exeimages/${image.file}`} alt={image.alt} width={image.width} height={image.height} loading="lazy" draggable={false} /></figure>
+        </div>
+      </div>
+      <div className="sphere-gallery-toolbar">
+        <button type="button" aria-label="Previous screenshot" onClick={() => selectImage(selected - 1)}><ChevronLeft size={19} /></button>
+        <p aria-live="polite" aria-atomic="true"><strong>{image.title}</strong><span>{String(selected + 1).padStart(2, '0')} / {String(galleryImages.length).padStart(2, '0')}</span></p>
+        <button type="button" aria-label="Next screenshot" onClick={() => selectImage(selected + 1)}><ChevronRight size={19} /></button>
+        <button className="sphere-gallery-reset" type="button" onClick={() => setTilt(galleryTilt)} aria-label="Reset image angle"><RotateCcw size={16} /><span>Reset angle</span></button>
+      </div>
+      <div className="sphere-gallery-thumbnails" role="group" aria-label="Choose a screenshot">
+        {galleryImages.map((item, index) => <button key={item.file} type="button" aria-label={`View ${item.title}`} aria-pressed={selected === index} onClick={() => selectImage(index)}><img src={`/exeimages/${item.file}`} alt="" width={item.width} height={item.height} loading="lazy" draggable={false} /><span>{String(index + 1).padStart(2, '0')}</span></button>)}
+      </div>
+      <p className="sphere-gallery-help" id="sphere-gallery-help"><Move size={15} /> Drag to tilt. Use arrow keys when focused, Home or Escape to reset, and Page Up / Page Down to change images.</p>
+    </div>
+  )
+}
 
 export function SphereExecutorPage() {
   const [tab, setTab] = useState<SphereTab>(currentTab)
@@ -102,13 +193,10 @@ export function SphereExecutorPage() {
           <div className="sphere-preview-copy">
             <p className="sphere-section-kicker"><span /> BEHIND THE SCENES <i /> 01</p>
             <h2 id="sphere-preview-title">A little <span>space</span> for big ideas.</h2>
-            <p>Take a look at Sphere’s home screen and script editor: a focused workspace, a little bit of atmosphere, and room to make it yours.</p>
+            <p>Take a look around Sphere: explore the home screen, clients, accounts, and script hub in an interactive 3D gallery. Drag a screenshot to move it around and make it yours.</p>
             <p className="sphere-preview-note"><Sparkles size={16} /> Screenshots of Sphere; not a live session.</p>
           </div>
-          <div className="sphere-screenshots">
-            <figure><img src="/exeimages/1image.png" alt="Sphere home screen showing the welcome page, shortcuts, recent update, and client details" width="1069" height="746" loading="lazy" /><figcaption>01 / Home</figcaption></figure>
-            <figure><img src="/exeimages/2img.png" alt="Sphere script editor showing a Lua script and controls to open, save, clear, and execute it" width="1070" height="754" loading="lazy" /><figcaption>02 / Script editor</figcaption></figure>
-          </div>
+          <SphereImageGallery />
         </section>
         </div>
 

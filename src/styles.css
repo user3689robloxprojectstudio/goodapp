@@ -1607,10 +1607,34 @@ a { color: inherit; text-decoration: none; }
 .sphere-preview-copy > p:not(.sphere-section-kicker) { margin: 13px 0 0; color: #a9a0ba; font-size: 13px; line-height: 1.7; }
 .sphere-preview-copy .sphere-preview-note { display: flex; align-items: center; gap: 6px; color: #c4a6f4 !important; font-size: 10px !important; }
 .sphere-preview-note svg { flex: 0 0 auto; }
-.sphere-screenshots { display: grid; min-width: 0; gap: 13px; }
-.sphere-screenshots figure { min-width: 0; margin: 0; overflow: hidden; border: 1px solid #5b407c; border-radius: 9px; background: #0d0b13; box-shadow: 0 12px 28px #07050c70; }
-.sphere-screenshots img { display: block; width: 100%; height: auto; }
-.sphere-screenshots figcaption { padding: 8px 10px; border-top: 1px solid #332541; color: #d5bfff; font-size: 10px; font-weight: 600; }
+.sphere-gallery { min-width: 0; }
+.sphere-gallery-stage { position: relative; display: grid; place-items: center; min-width: 0; height: clamp(220px, 37vw, 420px); overflow: hidden; border: 1px solid #523773; border-radius: 13px; outline: none; background: radial-gradient(ellipse at 50% 60%, #45287380, transparent 65%), #100d19; perspective: 1000px; cursor: grab; touch-action: none; user-select: none; }
+.sphere-gallery-stage[data-dragging="true"] { cursor: grabbing; }
+.sphere-gallery-stage:focus-visible { outline: 2px solid #cda9ff; outline-offset: 3px; }
+.sphere-gallery-grid { position: absolute; inset: 0; background-image: linear-gradient(#b182ff17 1px, transparent 1px), linear-gradient(90deg, #b182ff17 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(ellipse at center, #000 15%, transparent 72%); pointer-events: none; }
+.sphere-gallery-scene { position: relative; width: 74%; max-width: 620px; aspect-ratio: 1.55; transform-style: preserve-3d; transform: rotateX(calc(3deg + var(--sphere-tilt-x))) rotateY(calc(-5deg + var(--sphere-tilt-y))); transition: transform .2s ease-out; pointer-events: none; }
+.sphere-gallery-stage[data-dragging="true"] .sphere-gallery-scene { transition: none; }
+.sphere-gallery-main, .sphere-gallery-side { position: absolute; inset: 0; margin: 0; overflow: hidden; border: 1px solid #a77bfb; border-radius: 8px; background: #0c0b13; backface-visibility: hidden; }
+.sphere-gallery-main { transform: translateZ(30px); box-shadow: 0 18px 35px #06030eb0, 0 0 23px #9d6efb45; }
+.sphere-gallery-side { border-color: #694c99; opacity: .53; }
+.sphere-gallery-side-previous { transform: translateX(-19%) translateZ(-75px) rotateY(22deg) scale(.88); }
+.sphere-gallery-side-next { transform: translateX(19%) translateZ(-75px) rotateY(-22deg) scale(.88); }
+.sphere-gallery img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.sphere-gallery-toolbar { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.sphere-gallery-toolbar button { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border: 1px solid #674b8c; border-radius: 7px; background: #21182f; color: #dfc8ff; cursor: pointer; }
+.sphere-gallery-toolbar button:hover, .sphere-gallery-thumbnails button:hover { border-color: #dabdff; background: #39284e; }
+.sphere-gallery-toolbar button:focus-visible, .sphere-gallery-thumbnails button:focus-visible { outline: 2px solid #e5d2ff; outline-offset: 2px; }
+.sphere-gallery-toolbar p { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 6px; margin: 0 3px; color: #eadcfc; font-size: 12px; }
+.sphere-gallery-toolbar p span { color: #b89dd8; font-size: 10px; white-space: nowrap; }
+.sphere-gallery-toolbar .sphere-gallery-reset { display: flex; justify-content: center; gap: 5px; width: auto; margin-left: 4px; padding: 0 8px; font-size: 10px; }
+.sphere-gallery-thumbnails { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin-top: 11px; }
+.sphere-gallery-thumbnails button { position: relative; min-width: 0; aspect-ratio: 1.55; padding: 2px; overflow: hidden; border: 1px solid #49365f; border-radius: 6px; background: #100d18; color: #f1e6ff; cursor: pointer; }
+.sphere-gallery-thumbnails button[aria-pressed="true"] { border: 2px solid #d2a8ff; padding: 1px; box-shadow: 0 0 10px #b482ff60; }
+.sphere-gallery-thumbnails button:not([aria-pressed="true"]) img { opacity: .62; }
+.sphere-gallery-thumbnails button:hover img { opacity: 1; }
+.sphere-gallery-thumbnails button span { position: absolute; right: 3px; bottom: 3px; padding: 1px 3px; border-radius: 3px; background: #120b20d9; font-size: 8px; font-weight: 700; }
+.sphere-gallery-help { display: flex; align-items: flex-start; gap: 6px; margin: 11px 0 0; color: #bca7d3; font-size: 10px; line-height: 1.5; }
+.sphere-gallery-help svg { flex: 0 0 auto; color: #cca9ff; }
 .sphere-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 31px; color: #a89bb8; font-size: 11px; }
 .sphere-footer > span, .sphere-footer a { display: flex; align-items: center; gap: 6px; }
 .sphere-footer > span svg { color: #be98ff; }
@@ -1638,6 +1662,7 @@ a { color: inherit; text-decoration: none; }
   .sphere-features { grid-template-columns: 1fr; margin-top: 0; }
   .sphere-features article { padding: 15px; }
   .sphere-preview { grid-template-columns: 1fr; gap: 22px; margin-top: 43px; }
+  .sphere-gallery-stage { height: clamp(230px, 61vw, 390px); }
 }
 @media (max-width: 420px) {
   .sphere-kicker { gap: 6px; font-size: 8px; letter-spacing: .6px; }
